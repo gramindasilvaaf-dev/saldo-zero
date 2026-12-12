@@ -225,6 +225,10 @@
     font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
     background:var(--accent-soft); color:var(--accent-strong); padding:2px 7px; border-radius:6px;
   }
+  .tag-blocked{
+    font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
+    background:var(--danger-soft); color:var(--danger); padding:2px 7px; border-radius:6px;
+  }
 
   /* table */
   table.ledger{ width:100%; border-collapse:collapse; font-size:.9rem; }
@@ -780,7 +784,7 @@
   function isStaff(){ return !!session && (session.role==="admin" || session.role==="master"); }
   var state = { debts: [], payments: [], appusers: [] };
   var chart = null;
-  var unsubDebts=null, unsubPayments=null, unsubUsers=null, unsubMe=null;
+  var unsubDebts=null, unsubPayments=null, unsubUsers=null, unsubMe=null, unsubBaseStatus=null;
 
   function showLogin(){
     session = null;
@@ -788,6 +792,7 @@
     if(unsubPayments) unsubPayments();
     if(unsubUsers) unsubUsers();
     if(unsubMe) unsubMe();
+    if(unsubBaseStatus) unsubBaseStatus();
     document.getElementById("app").classList.add("hidden");
     document.getElementById("loginScreen").classList.remove("hidden");
     document.getElementById("loginPass").value = "";
@@ -943,6 +948,17 @@
   // Subscriptions
   // ---------------------------------------------------------------
   function subscribeAll(){
+    // Fica de olho no status da própria base: se o master bloquear (ou
+    // excluir) a base enquanto a pessoa está usando o app, ela é
+    // desconectada na hora, com a mesma mensagem usada na exclusão.
+    unsubBaseStatus = onSnapshot(doc(db, "bases", session.baseId), function(snap){
+      var b = snap.exists() ? snap.data() : null;
+      if(!b || b.blocked){
+        showToast("Seu acesso foi removido. Fale com o administrador.");
+        signOut(auth);
+      }
+    });
+
     // Tudo é filtrado pela base da sessão atual: cada base só enxerga os
     // próprios registros, mesmo que o usuário seja "master".
     var debtsQ = query(collection(db, "debts"), where("baseId","==", session.baseId));
@@ -1386,12 +1402,29 @@
         var tdName = document.createElement("td");
         tdName.textContent = b.name || d.id;
         if(d.id === session.baseId) tdName.textContent += " (a sua)";
+        if(b.blocked){
+          var tag = document.createElement("span");
+          tag.className = "tag-blocked";
+          tag.style.marginLeft = "6px";
+          tag.textContent = "bloqueada";
+          tdName.appendChild(tag);
+        }
         var tdId = document.createElement("td");
         tdId.style.color = "var(--ink-muted)";
         tdId.style.fontSize = ".78rem";
         tdId.textContent = d.id;
         var tdActions = document.createElement("td");
+        tdActions.style.display = "flex";
+        tdActions.style.gap = "6px";
+        tdActions.style.flexWrap = "wrap";
         if(d.id !== session.baseId){
+          var toggle = document.createElement("button");
+          toggle.className = "btn ghost small";
+          toggle.type = "button";
+          toggle.textContent = b.blocked ? "desbloquear" : "bloquear";
+          toggle.addEventListener("click", function(){ toggleBaseBlockAction(d.id, b.name || d.id, !!b.blocked); });
+          tdActions.appendChild(toggle);
+
           var del = document.createElement("button");
           del.className = "btn ghost small";
           del.type = "button";
@@ -1442,6 +1475,28 @@
       await renderBasesTable();
     }catch(e){
       showToast("Não deu para excluir a base agora.");
+    }
+  }
+
+  // Bloqueia/desbloqueia uma base inteira. Bloquear não apaga nada — só
+  // impede todo mundo daquela base de acessar (mesma mensagem usada quando
+  // uma base é excluída), até você desbloquear de novo.
+  async function toggleBaseBlockAction(baseId, baseName, currentlyBlocked){
+    if(baseId === session.baseId){
+      showToast("Você não pode bloquear a base em que está logado agora.");
+      return;
+    }
+    var msg = currentlyBlocked
+      ? 'Desbloquear a base "'+baseName+'"? Os usuários dela voltam a acessar normalmente.'
+      : 'Bloquear a base "'+baseName+'"? Todos os usuários dela serão desconectados e não vão conseguir mais acessar até você desbloquear. Nada é apagado.';
+    if(!confirm(msg)) return;
+
+    try{
+      await setDoc(doc(db,"bases",baseId), { blocked: !currentlyBlocked }, { merge:true });
+      showToast('Base "'+baseName+'" '+(currentlyBlocked ? "desbloqueada" : "bloqueada")+".");
+      await renderBasesTable();
+    }catch(e){
+      showToast("Não deu para "+(currentlyBlocked?"desbloquear":"bloquear")+" a base agora.");
     }
   }
 
