@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Saldo Zero</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  /* ---- tokens: light (default) ---- */
+  :root{
+    --bg: #f3efe6;
+    --surface: #ffffff;
+    --surface-2: #faf7f0;
+    --ink: #22281f;
+    --ink-muted: #5c6456;
+    --border: #ddd4bf;
+    --accent: #3f6b4f;        /* verde-oliva escuro: dívida indo embora */
+    --accent-strong: #2a4b36;
+    --accent-soft: #e4ede4;
+    --gold: #b8863b;          /* destaque de conquista/marco */
+    --gold-soft: #f3e6cb;
+    --danger: #9c4433;
+    --danger-soft: #f3e1da;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(34,40,31,.06), 0 8px 24px rgba(34,40,31,.08);
+    --font-display: 'Fraunces', serif;
+    --font-body: 'Public Sans', sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg: #161a14;
+      --surface: #1f251b;
+      --surface-2: #232a1e;
+      --ink: #eee9dc;
+      --ink-muted: #a9b29c;
+      --border: #333c2b;
+      --accent: #7fb088;
+      --accent-strong: #9fcaa5;
+      --accent-soft: #263226;
+      --gold: #e3b568;
+      --gold-soft: #332a17;
+      --danger: #e2a08f;
+      --danger-soft: #3a241e;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg: #161a14;
+    --surface: #1f251b;
+    --surface-2: #232a1e;
+    --ink: #eee9dc;
+    --ink-muted: #a9b29c;
+    --border: #333c2b;
+    --accent: #7fb088;
+    --accent-strong: #9fcaa5;
+    --accent-soft: #263226;
+    --gold: #e3b568;
+    --gold-soft: #332a17;
+    --danger: #e2a08f;
+    --danger-soft: #3a241e;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{
+    font-family:var(--font-display);
+    text-wrap:balance;
+    font-weight:600;
+    color:var(--ink);
+  }
+  .num{ font-variant-numeric: tabular-nums; }
+  button, input, select, textarea{ font-family:inherit; font-size:1rem; }
+  button{ cursor:pointer; }
+  a{ color:var(--accent-strong); }
+  ::selection{ background:var(--gold-soft); }
+
+  .hidden{ display:none !important; }
+  .visually-hidden{ position:absolute; width:1px;height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+
+  /* ---------- layout shells ---------- */
+  #loginScreen{
+    min-height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px 16px;
+  }
+  .login-card{
+    width:100%;
+    max-width:380px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:32px 28px 28px;
+  }
+  .login-brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:20px;
+  }
+  .login-brand svg{ width:34px; height:34px; flex:0 0 auto; color:var(--accent-strong); }
+  .login-brand .wordmark{ font-family:var(--font-display); font-size:1.35rem; font-weight:700; }
+  .login-brand .wordmark em{ font-style:italic; color:var(--accent-strong); }
+  .login-sub{ color:var(--ink-muted); font-size:.92rem; margin:0 0 22px; line-height:1.5; }
+
+  .field{ display:flex; flex-direction:column; gap:6px; margin-bottom:16px; }
+  .field label{ font-size:.82rem; font-weight:600; color:var(--ink-muted); letter-spacing:.01em; }
+  .field input, .field select{
+    border:1px solid var(--border);
+    border-radius:9px;
+    padding:10px 12px;
+    background:var(--surface-2);
+    color:var(--ink);
+  }
+  .field input:focus, .field select:focus, button:focus-visible{
+    outline:2px solid var(--accent); outline-offset:1px;
+  }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    border:1px solid transparent;
+    border-radius:10px;
+    padding:10px 16px;
+    font-weight:600;
+    background:var(--accent-strong);
+    color:#fff;
+    width:100%;
+  }
+  .btn:hover{ filter:brightness(1.06); }
+  .btn.secondary{
+    background:transparent;
+    border-color:var(--border);
+    color:var(--ink);
+    width:auto;
+  }
+  .btn.ghost{
+    background:transparent;
+    color:var(--ink-muted);
+    width:auto;
+    padding:8px 10px;
+  }
+  .btn.danger{ background:var(--danger); }
+  .btn.small{ padding:7px 12px; font-size:.86rem; width:auto; }
+  .btn:disabled{ opacity:.6; cursor:default; }
+
+  .login-error{
+    background:var(--danger-soft); color:var(--danger);
+    border-radius:9px; padding:9px 12px; font-size:.86rem;
+    margin-bottom:14px; display:flex; gap:8px; align-items:flex-start;
+  }
+  .login-hint{ margin-top:18px; font-size:.78rem; color:var(--ink-muted); line-height:1.5; }
+
+  /* ---------- app shell ---------- */
+  #app{ min-height:100%; display:flex; flex-direction:column; }
+  header.topbar{
+    position:sticky; top:0; z-index:5;
+    background:var(--bg);
+    border-bottom:1px solid var(--border);
+    padding:14px clamp(16px,4vw,32px);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .brand svg{ width:26px; height:26px; color:var(--accent-strong); }
+  .brand .wordmark{ font-family:var(--font-display); font-weight:700; font-size:1.15rem; }
+  .topbar-right{ display:flex; align-items:center; gap:10px; }
+  .user-chip{
+    display:flex; align-items:center; gap:8px;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:999px; padding:5px 12px 5px 6px; font-size:.86rem;
+  }
+  .user-chip .avatar{
+    width:22px;height:22px;border-radius:999px;
+    background:var(--accent-soft); color:var(--accent-strong);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700; font-size:.72rem;
+  }
+  .role-pill{
+    font-size:.68rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
+    background:var(--gold-soft); color:var(--gold); border-radius:6px; padding:2px 6px;
+  }
+
+  main{ flex:1; padding:22px clamp(16px,4vw,32px) 60px; max-width:1180px; width:100%; margin:0 auto; }
+
+  .section-title{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:34px 0 14px; }
+  .section-title h2{ font-size:1.15rem; margin:0; }
+  .section-title .hint{ font-size:.82rem; color:var(--ink-muted); }
+
+  /* summary tiles */
+  .tiles{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  @media (max-width:860px){ .tiles{ grid-template-columns:repeat(2,1fr);} }
+  @media (max-width:420px){ .tiles{ grid-template-columns:1fr;} }
+  .tile{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px 18px; box-shadow:var(--shadow);
+  }
+  .tile .label{ font-size:.78rem; color:var(--ink-muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .tile .value{ font-family:var(--font-display); font-size:1.7rem; font-weight:600; margin-top:4px; }
+  .tile.remaining .value{ color:var(--danger); }
+  .tile.paid .value{ color:var(--accent-strong); }
+  .tile .sub{ font-size:.78rem; color:var(--ink-muted); margin-top:2px; }
+
+  .progress-track{
+    height:8px; border-radius:999px; background:var(--accent-soft); overflow:hidden; margin-top:10px;
+  }
+  .progress-fill{ height:100%; background:var(--accent-strong); border-radius:999px; transition:width .4s ease; }
+
+  /* chart card */
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:18px clamp(14px,3vw,22px);
+  }
+  .chart-wrap{ position:relative; height:280px; }
+  .empty-state{
+    display:flex; flex-direction:column; align-items:center; text-align:center;
+    gap:10px; padding:32px 16px; color:var(--ink-muted);
+  }
+  .empty-state svg{ width:64px; height:64px; color:var(--accent); opacity:.85; }
+
+  /* debts grid */
+  .debts-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; }
+  .debt-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:16px 18px; display:flex; flex-direction:column; gap:10px;
+  }
+  .debt-card h3{ font-size:1.02rem; margin:0; display:flex; justify-content:space-between; gap:8px; }
+  .debt-card .amounts{ display:flex; justify-content:space-between; font-size:.84rem; color:var(--ink-muted); }
+  .debt-card .amounts b{ color:var(--ink); font-variant-numeric:tabular-nums; }
+  .debt-card .actions{ display:flex; gap:8px; margin-top:4px; flex-wrap:wrap; }
+  .debt-card.archived{ opacity:.6; }
+  .tag-done{
+    font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
+    background:var(--accent-soft); color:var(--accent-strong); padding:2px 7px; border-radius:6px;
+  }
+
+  /* table */
+  table.ledger{ width:100%; border-collapse:collapse; font-size:.9rem; }
+  table.ledger th{
+    text-align:left; font-size:.74rem; text-transform:uppercase; letter-spacing:.04em;
+    color:var(--ink-muted); border-bottom:1px solid var(--border); padding:8px 10px;
+  }
+  table.ledger td{ padding:9px 10px; border-bottom:1px solid var(--border); }
+  table.ledger tr:last-child td{ border-bottom:none; }
+  .table-scroll{ overflow-x:auto; }
+  td.amount{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .row-actions{ display:flex; gap:6px; }
+
+  /* modal */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(20,22,16,.45);
+    display:flex; align-items:center; justify-content:center; padding:20px; z-index:30;
+  }
+  .modal{
+    background:var(--surface); border-radius:var(--radius); box-shadow:var(--shadow);
+    width:100%; max-width:420px; padding:24px; max-height:90vh; overflow-y:auto;
+  }
+  .modal h3{ margin:0 0 4px; }
+  .modal .modal-sub{ color:var(--ink-muted); font-size:.86rem; margin:0 0 18px; }
+  .modal-foot{ display:flex; gap:10px; margin-top:18px; }
+  .modal-foot .btn{ width:auto; flex:1; }
+
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:var(--accent-strong); color:#fff; padding:10px 18px; border-radius:999px;
+    font-size:.88rem; box-shadow:var(--shadow); z-index:40; max-width:90vw; text-align:center;
+  }
+
+  .users-table-wrap{ margin-top:10px; }
+  .generated-pass{
+    background:var(--gold-soft); color:var(--gold); border-radius:9px; padding:10px 12px;
+    font-family:monospace; font-size:.9rem; margin-top:10px; word-break:break-all;
+  }
+
+  footer.app-footer{
+    text-align:center; font-size:.76rem; color:var(--ink-muted); padding:18px 16px 26px;
+  }
+
+  #bootError{
+    max-width:460px; margin:40px auto; padding:16px 20px; background:var(--danger-soft);
+    color:var(--danger); border-radius:var(--radius); font-size:.9rem; line-height:1.5;
+  }
+</style>
+</head>
+<body>
+
+<div id="bootError" class="hidden"></div>
+
+<!-- ============== LOGIN ============== -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-brand">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 26c0-9 6-16 16-16 7 0 11 3 13 6l4-1-2 6 5 2-6 3c-1 7-7 12-14 12-10 0-16-5-16-12Z"/>
+        <circle cx="32" cy="20" r="1.6" fill="currentColor" stroke="none"/>
+        <path d="M14 30c2 3 5 4 8 4"/>
+      </svg>
+      <div class="wordmark">Saldo <em>Zero</em></div>
+    </div>
+    <p class="login-sub">Registre dívidas, lance pagamentos e acompanhe o saldo devedor caindo até zero.</p>
+
+    <div id="loginError" class="login-error hidden"></div>
+
+    <form id="loginForm" autocomplete="off">
+      <div class="field">
+        <label for="loginEmail">E-mail</label>
+        <input id="loginEmail" name="email" type="email" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="loginPass">Senha</label>
+        <input id="loginPass" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button type="submit" class="btn" id="loginSubmit">Entrar</button>
+    </form>
+    <p class="login-hint" id="loginHint">Carregando…</p>
+  </div>
+</div>
+
+<!-- ============== APP ============== -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8 26c0-9 6-16 16-16 7 0 11 3 13 6l4-1-2 6 5 2-6 3c-1 7-7 12-14 12-10 0-16-5-16-12Z"/>
+        <circle cx="32" cy="20" r="1.6" fill="currentColor" stroke="none"/>
+      </svg>
+      <span class="wordmark">Saldo Zero</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn ghost small" id="btnManageUsers" type="button">Gerenciar usuários</button>
+      <div class="user-chip">
+        <span class="avatar" id="userAvatar">?</span>
+        <span id="userDisplayName">—</span>
+        <span class="role-pill" id="userRolePill">viewer</span>
+      </div>
+      <button class="btn secondary small" id="btnLogout" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="section-title">
+      <h2>Visão geral</h2>
+      <span class="hint" id="lastUpdatedHint"></span>
+    </div>
+    <div class="tiles">
+      <div class="tile">
+        <div class="label">Dívida original</div>
+        <div class="value num" id="tileOriginal">R$ 0,00</div>
+        <div class="sub">soma de todas as dívidas cadastradas</div>
+      </div>
+      <div class="tile paid">
+        <div class="label">Já pago</div>
+        <div class="value num" id="tilePaid">R$ 0,00</div>
+        <div class="sub" id="tilePaidSub">0 pagamento(s) registrado(s)</div>
+      </div>
+      <div class="tile remaining">
+        <div class="label">Saldo devedor</div>
+        <div class="value num" id="tileRemaining">R$ 0,00</div>
+        <div class="sub" id="tileRemainingSub">—</div>
+      </div>
+      <div class="tile">
+        <div class="label">Quitado</div>
+        <div class="value num" id="tilePercent">0%</div>
+        <div class="progress-track"><div class="progress-fill" id="tileProgressFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Evolução do saldo devedor</h2>
+      <span class="hint">cada ponto é o saldo total após um pagamento</span>
+    </div>
+    <div class="card">
+      <div class="chart-wrap">
+        <canvas id="debtChart"></canvas>
+      </div>
+      <div class="empty-state hidden" id="chartEmpty">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 48h48M8 48V16m12 32V28m12 20V20m12 28V32m12 16V12"/>
+        </svg>
+        <div>Assim que você registrar uma dívida e um pagamento, o gráfico de queda do saldo aparece aqui.</div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Dívidas</h2>
+      <button class="btn secondary small" id="btnAddDebt" type="button">+ Nova dívida</button>
+    </div>
+    <div class="debts-grid" id="debtsGrid"></div>
+    <div class="empty-state hidden" id="debtsEmpty">
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="10" y="20" width="44" height="30" rx="4"/><path d="M10 28h44M20 20v-4a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4v4"/>
+      </svg>
+      <div>Nenhuma dívida cadastrada ainda. Clique em "Nova dívida" para começar.</div>
+    </div>
+
+    <div class="section-title">
+      <h2>Histórico de pagamentos</h2>
+      <select id="filterDebt" class="field-inline" style="border:1px solid var(--border);border-radius:9px;padding:7px 10px;background:var(--surface);color:var(--ink);">
+        <option value="all">Todas as dívidas</option>
+      </select>
+    </div>
+    <div class="card table-scroll">
+      <table class="ledger" id="paymentsTable">
+        <thead>
+          <tr><th>Data</th><th>Dívida</th><th>Valor</th><th>Nota</th><th></th></tr>
+        </thead>
+        <tbody id="paymentsBody"></tbody>
+      </table>
+      <div class="empty-state hidden" id="paymentsEmpty">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="32" cy="32" r="22"/><path d="M32 20v12l8 6"/>
+        </svg>
+        <div>Nenhum pagamento lançado ainda.</div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="app-footer">Saldo Zero — hospedado no Firebase, com login próprio para cada pessoa autorizada.</footer>
+</div>
+
+<!-- ============== MODAL: nova dívida ============== -->
+<div class="modal-backdrop hidden" id="modalDebt">
+  <div class="modal">
+    <h3>Nova dívida</h3>
+    <p class="modal-sub">Cadastre o valor original. Os pagamentos você lança depois, um a um.</p>
+    <form id="formDebt">
+      <div class="field">
+        <label for="debtName">Nome da dívida</label>
+        <input id="debtName" required placeholder="Ex.: Cartão Nubank, Empréstimo consignado...">
+      </div>
+      <div class="field">
+        <label for="debtAmount">Valor original (R$)</label>
+        <input id="debtAmount" type="number" min="0.01" step="0.01" required placeholder="0,00">
+      </div>
+      <div class="field">
+        <label for="debtDate">Data de início</label>
+        <input id="debtDate" type="date" required>
+      </div>
+      <div class="field">
+        <label for="debtNote">Observação (opcional)</label>
+        <input id="debtNote" placeholder="Ex.: 12x de R$ 350, juros de 4,9%...">
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn secondary" data-close-modal="modalDebt">Cancelar</button>
+        <button type="submit" class="btn">Salvar dívida</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============== MODAL: novo pagamento ============== -->
+<div class="modal-backdrop hidden" id="modalPayment">
+  <div class="modal">
+    <h3>Registrar pagamento</h3>
+    <p class="modal-sub" id="paymentDebtLabel"></p>
+    <form id="formPayment">
+      <input type="hidden" id="paymentDebtId">
+      <div class="field">
+        <label for="paymentAmount">Valor pago (R$)</label>
+        <input id="paymentAmount" type="number" min="0.01" step="0.01" required placeholder="0,00">
+      </div>
+      <div class="field">
+        <label for="paymentDate">Data do pagamento</label>
+        <input id="paymentDate" type="date" required>
+      </div>
+      <div class="field">
+        <label for="paymentNote">Observação (opcional)</label>
+        <input id="paymentNote" placeholder="Ex.: parcela 3/12">
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn secondary" data-close-modal="modalPayment">Cancelar</button>
+        <button type="submit" class="btn">Registrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============== MODAL: gerenciar usuários ============== -->
+<div class="modal-backdrop hidden" id="modalUsers">
+  <div class="modal" style="max-width:520px;">
+    <h3>Gerenciar usuários</h3>
+    <p class="modal-sub">Crie um login para cada pessoa que pode acessar este painel. Só quem tem perfil "admin" vê esta tela.</p>
+
+    <div class="users-table-wrap table-scroll">
+      <table class="ledger" id="usersTable">
+        <thead><tr><th>E-mail</th><th>Perfil</th><th></th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:22px;font-size:1rem;">Novo usuário</h3>
+    <form id="formNewUser">
+      <div class="field">
+        <label for="newUserEmail">E-mail de acesso</label>
+        <input id="newUserEmail" type="email" required placeholder="ex.: maria@email.com">
+      </div>
+      <div class="field">
+        <label for="newUserDisplay">Nome de exibição</label>
+        <input id="newUserDisplay" required placeholder="ex.: Maria">
+      </div>
+      <div class="field">
+        <label for="newUserRole">Perfil</label>
+        <select id="newUserRole">
+          <option value="viewer">Viewer (só acompanha)</option>
+          <option value="admin">Admin (gerencia tudo, inclusive usuários)</option>
+        </select>
+      </div>
+      <button type="submit" class="btn">Criar usuário e gerar senha</button>
+    </form>
+    <div id="generatedPassBox" class="generated-pass hidden"></div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn secondary" data-close-modal="modalUsers" style="flex:1;">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<!--
+  ============================================================================
+  CONFIGURAÇÃO DO FIREBASE
+  Troque os valores abaixo pelos do SEU projeto (Console do Firebase > Configurações
+  do projeto > Seus apps > Config). Esses valores (apiKey etc.) não são segredo:
+  a segurança de verdade está nas regras do Firestore (firestore.rules), não aqui.
+  ============================================================================
+-->
+<script>
+  window.__FIREBASE_CONFIG__ = {
+    apiKey: "AIzaSyAUN_-cXrvuY7gDZQV1YaplQH2AA0MB6dk",
+    authDomain: "saldozero-20dcb.firebaseapp.com",
+    projectId: "saldozero-20dcb",
+    storageBucket: "saldozero-20dcb.firebasestorage.app",
+    messagingSenderId: "971083655887",
+    appId: "1:971083655887:web:842b87258eb1c4b90e65ba"
+  };
+</script>
+
+<script type="module">
+  import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import {
+    getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut,
+    createUserWithEmailAndPassword
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import {
+    getFirestore, doc, getDoc, setDoc, deleteDoc,
+    collection, onSnapshot
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+  (function(){
+  "use strict";
+
+  // ---------------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------------
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function brl(n){
+    var v = Number(n)||0;
+    return v.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+  }
+  function fmtDate(iso){
+    if(!iso) return "";
+    var parts = iso.split("-");
+    if(parts.length!==3) return iso;
+    return parts[2]+"/"+parts[1]+"/"+parts[0];
+  }
+  function todayIso(){
+    var d = new Date();
+    var m = String(d.getMonth()+1).padStart(2,"0");
+    var day = String(d.getDate()).padStart(2,"0");
+    return d.getFullYear()+"-"+m+"-"+day;
+  }
+  function uid(prefix){
+    return prefix+"_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+  }
+  function randomPassword(){
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    var bytes = new Uint8Array(14);
+    crypto.getRandomValues(bytes);
+    var out = "";
+    for(var i=0;i<bytes.length;i++){ out += alphabet[bytes[i] % alphabet.length]; }
+    return out;
+  }
+  function showToast(msg){
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.remove("hidden");
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(function(){ t.classList.add("hidden"); }, 3200);
+  }
+  function openModal(id){ document.getElementById(id).classList.remove("hidden"); }
+  function closeModal(id){ document.getElementById(id).classList.add("hidden"); }
+  document.querySelectorAll("[data-close-modal]").forEach(function(btn){
+    btn.addEventListener("click", function(){ closeModal(btn.getAttribute("data-close-modal")); });
+  });
+
+  // ---------------------------------------------------------------
+  // Pure calculation helpers (kept separate so they're easy to check)
+  // ---------------------------------------------------------------
+  function totalOriginal(debts){
+    return debts.reduce(function(sum,d){ return sum + (Number(d.originalAmount)||0); }, 0);
+  }
+  function totalPaid(payments){
+    return payments.reduce(function(sum,p){ return sum + (Number(p.amount)||0); }, 0);
+  }
+  function buildChartSeries(debts, payments){
+    if(debts.length===0) return [];
+    var original = totalOriginal(debts);
+    var events = payments.slice().sort(function(a,b){
+      if(a.date < b.date) return -1;
+      if(a.date > b.date) return 1;
+      return (a.createdAt||0) - (b.createdAt||0);
+    });
+    var earliestDebtDate = debts.reduce(function(min,d){
+      return (!min || d.startDate < min) ? d.startDate : min;
+    }, null);
+    var series = [{date: earliestDebtDate, remaining: original}];
+    var running = original;
+    for(var i=0;i<events.length;i++){
+      running -= (Number(events[i].amount)||0);
+      series.push({date: events[i].date, remaining: Math.max(0, running)});
+    }
+    return series;
+  }
+  window.__saldoZeroPure = { totalOriginal: totalOriginal, totalPaid: totalPaid, buildChartSeries: buildChartSeries };
+
+  // ---------------------------------------------------------------
+  // Firebase init
+  // ---------------------------------------------------------------
+  var cfg = window.__FIREBASE_CONFIG__;
+  var app, auth, db;
+  var bootError = document.getElementById("bootError");
+
+  if(!cfg || !cfg.apiKey || cfg.apiKey.indexOf("COLE_AQUI") === 0){
+    bootError.textContent = "Configuração do Firebase ainda não foi preenchida neste arquivo (procure window.__FIREBASE_CONFIG__ no final do index.html).";
+    bootError.classList.remove("hidden");
+    document.getElementById("loginScreen").classList.add("hidden");
+  } else {
+    try{
+      app = initializeApp(cfg);
+      auth = getAuth(app);
+      db = getFirestore(app);
+      wireLoginForm();
+      onAuthStateChanged(auth, function(user){
+        if(user){ enterApp(user); } else { showLogin(); }
+      });
+      document.getElementById("loginHint").textContent = "Entre com seu e-mail e senha.";
+    }catch(e){
+      bootError.textContent = "Não consegui iniciar o Firebase: " + (e && e.message ? e.message : e);
+      bootError.classList.remove("hidden");
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Auth
+  // ---------------------------------------------------------------
+  var loginError = document.getElementById("loginError");
+  function showLoginError(msg){
+    loginError.textContent = msg;
+    loginError.classList.remove("hidden");
+  }
+  function hideLoginError(){ loginError.classList.add("hidden"); }
+
+  function wireLoginForm(){
+    document.getElementById("loginForm").addEventListener("submit", async function(ev){
+      ev.preventDefault();
+      hideLoginError();
+      var email = document.getElementById("loginEmail").value.trim();
+      var password = document.getElementById("loginPass").value;
+      var btn = document.getElementById("loginSubmit");
+      if(!email || !password) return;
+      btn.disabled = true; btn.textContent = "Entrando…";
+      try{
+        await signInWithEmailAndPassword(auth, email, password);
+      }catch(e){
+        showLoginError("E-mail ou senha incorretos.");
+      }finally{
+        btn.disabled = false; btn.textContent = "Entrar";
+      }
+    });
+  }
+
+  var session = null; // {uid, email, displayName, role}
+  var state = { debts: [], payments: [], appusers: [] };
+  var chart = null;
+  var unsubDebts=null, unsubPayments=null, unsubUsers=null, unsubMe=null;
+
+  function showLogin(){
+    session = null;
+    if(unsubDebts) unsubDebts();
+    if(unsubPayments) unsubPayments();
+    if(unsubUsers) unsubUsers();
+    if(unsubMe) unsubMe();
+    document.getElementById("app").classList.add("hidden");
+    document.getElementById("loginScreen").classList.remove("hidden");
+    document.getElementById("loginPass").value = "";
+  }
+
+  function enterApp(user){
+    // Subscribe to our own profile doc first, to know our role, then unlock the UI.
+    var myDocRef = doc(db, "appusers", user.uid);
+    var gotProfile = false;
+    unsubMe = onSnapshot(myDocRef, function(snap){
+      var data = snap.exists() ? snap.data() : null;
+      session = {
+        uid: user.uid,
+        email: user.email,
+        displayName: (data && data.displayName) || user.email,
+        role: (data && data.role) || "viewer"
+      };
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("app").classList.remove("hidden");
+      document.getElementById("userDisplayName").textContent = session.displayName;
+      document.getElementById("userAvatar").textContent = (session.displayName||"?").slice(0,1).toUpperCase();
+      document.getElementById("userRolePill").textContent = session.role;
+      document.getElementById("btnManageUsers").classList.toggle("hidden", session.role!=="admin");
+      if(!gotProfile){
+        gotProfile = true;
+        subscribeAll();
+      } else {
+        renderUsers();
+        renderDebts();
+        renderPaymentsTable();
+      }
+    }, function(){
+      showToast("Não consegui carregar seu perfil.");
+    });
+  }
+
+  document.getElementById("btnLogout").addEventListener("click", function(){
+    signOut(auth);
+  });
+
+  // ---------------------------------------------------------------
+  // Subscriptions
+  // ---------------------------------------------------------------
+  function subscribeAll(){
+    unsubDebts = onSnapshot(collection(db, "debts"), function(qs){
+      state.debts = [];
+      qs.forEach(function(d){ var v=d.data(); v._id=d.id; state.debts.push(v); });
+      renderAll();
+    }, function(){ showToast("Não consegui carregar as dívidas agora."); });
+
+    unsubPayments = onSnapshot(collection(db, "payments"), function(qs){
+      state.payments = [];
+      qs.forEach(function(d){ var v=d.data(); v._id=d.id; state.payments.push(v); });
+      renderAll();
+    }, function(){ showToast("Não consegui carregar os pagamentos agora."); });
+
+    unsubUsers = onSnapshot(collection(db, "appusers"), function(qs){
+      state.appusers = [];
+      qs.forEach(function(d){ var v=d.data(); v._id=d.id; state.appusers.push(v); });
+      renderUsers();
+    }, function(){ /* silencioso: só afeta o painel admin */ });
+  }
+
+  // ---------------------------------------------------------------
+  // Rendering (identical to the original version)
+  // ---------------------------------------------------------------
+  function renderAll(){
+    renderTiles();
+    renderChart();
+    renderDebts();
+    renderPaymentsTable();
+    document.getElementById("lastUpdatedHint").textContent = "atualizado agora";
+  }
+
+  function remainingForDebt(debtId, originalAmount){
+    var paid = state.payments.filter(function(p){ return p.debtId===debtId; })
+      .reduce(function(s,p){ return s + (Number(p.amount)||0); }, 0);
+    return { paid: paid, remaining: Math.max(0, (Number(originalAmount)||0) - paid) };
+  }
+
+  function renderTiles(){
+    var original = totalOriginal(state.debts);
+    var paid = totalPaid(state.payments);
+    var remaining = Math.max(0, original - paid);
+    var pct = original>0 ? Math.min(100, Math.round((paid/original)*100)) : 0;
+
+    document.getElementById("tileOriginal").textContent = brl(original);
+    document.getElementById("tilePaid").textContent = brl(paid);
+    document.getElementById("tilePaidSub").textContent = state.payments.length + " pagamento(s) registrado(s)";
+    document.getElementById("tileRemaining").textContent = brl(remaining);
+    document.getElementById("tileRemainingSub").textContent = state.debts.length + " dívida(s) ativa(s)";
+    document.getElementById("tilePercent").textContent = pct + "%";
+    document.getElementById("tileProgressFill").style.width = pct + "%";
+  }
+
+  function renderChart(){
+    var series = buildChartSeries(state.debts, state.payments);
+    var wrap = document.querySelector(".chart-wrap");
+    var empty = document.getElementById("chartEmpty");
+    if(series.length===0){
+      wrap.classList.add("hidden"); empty.classList.remove("hidden");
+      return;
+    }
+    wrap.classList.remove("hidden"); empty.classList.add("hidden");
+
+    var labels = series.map(function(pt){ return fmtDate(pt.date); });
+    var values = series.map(function(pt){ return Math.round(pt.remaining*100)/100; });
+
+    var ctx = document.getElementById("debtChart").getContext("2d");
+    var styles = getComputedStyle(document.documentElement);
+    var accent = styles.getPropertyValue("--danger").trim() || "#9c4433";
+    var ink = styles.getPropertyValue("--ink-muted").trim() || "#5c6456";
+    var gridColor = styles.getPropertyValue("--border").trim() || "#ddd4bf";
+
+    if(chart){ chart.destroy(); }
+    chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Saldo devedor",
+          data: values,
+          borderColor: accent,
+          backgroundColor: hexToRgba(accent, 0.12),
+          fill: true,
+          tension: 0.25,
+          pointRadius: 3,
+          pointHoverRadius: 5,
+          pointBackgroundColor: accent
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display:false },
+          tooltip: { callbacks: { label: function(c){ return brl(c.parsed.y); } } }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { color: ink, callback: function(v){ return brl(v); } },
+            grid: { color: gridColor }
+          },
+          x: { ticks: { color: ink }, grid: { display:false } }
+        }
+      }
+    });
+  }
+  function hexToRgba(hex, alpha){
+    hex = hex.replace("#","");
+    if(hex.length===3){ hex = hex.split("").map(function(c){return c+c;}).join(""); }
+    var r = parseInt(hex.substring(0,2),16);
+    var g = parseInt(hex.substring(2,4),16);
+    var b = parseInt(hex.substring(4,6),16);
+    if(isNaN(r)||isNaN(g)||isNaN(b)) return "rgba(156,68,51,0.12)";
+    return "rgba("+r+","+g+","+b+","+alpha+")";
+  }
+
+  function renderDebts(){
+    var grid = document.getElementById("debtsGrid");
+    var empty = document.getElementById("debtsEmpty");
+    var filterSel = document.getElementById("filterDebt");
+
+    grid.innerHTML = "";
+    var existingFilterValue = filterSel.value;
+    filterSel.innerHTML = '<option value="all">Todas as dívidas</option>';
+
+    if(state.debts.length===0){ empty.classList.remove("hidden"); } else { empty.classList.add("hidden"); }
+
+    state.debts
+      .slice()
+      .sort(function(a,b){ return (a.startDate||"") < (b.startDate||"") ? 1 : -1; })
+      .forEach(function(d){
+        var r = remainingForDebt(d._id, d.originalAmount);
+        var done = r.remaining <= 0.004;
+
+        var card = document.createElement("div");
+        card.className = "debt-card" + (done ? " archived":"");
+        var h3 = document.createElement("h3");
+        var nameSpan = document.createElement("span");
+        nameSpan.textContent = d.name;
+        h3.appendChild(nameSpan);
+        if(done){
+          var tag = document.createElement("span");
+          tag.className = "tag-done";
+          tag.textContent = "quitada";
+          h3.appendChild(tag);
+        }
+        card.appendChild(h3);
+
+        var amounts = document.createElement("div");
+        amounts.className = "amounts";
+        amounts.innerHTML =
+          '<span>Original<br><b>'+escapeHtml(brl(d.originalAmount))+'</b></span>'+
+          '<span>Pago<br><b>'+escapeHtml(brl(r.paid))+'</b></span>'+
+          '<span>Restante<br><b>'+escapeHtml(brl(r.remaining))+'</b></span>';
+        card.appendChild(amounts);
+
+        var track = document.createElement("div");
+        track.className = "progress-track";
+        var fill = document.createElement("div");
+        fill.className = "progress-fill";
+        var pct = d.originalAmount>0 ? Math.min(100,(r.paid/d.originalAmount)*100) : 0;
+        fill.style.width = pct+"%";
+        track.appendChild(fill);
+        card.appendChild(track);
+
+        var actions = document.createElement("div");
+        actions.className = "actions";
+        var btnPay = document.createElement("button");
+        btnPay.className = "btn small";
+        btnPay.type = "button";
+        btnPay.textContent = "+ Pagamento";
+        btnPay.addEventListener("click", function(){ openPaymentModal(d); });
+        actions.appendChild(btnPay);
+
+        if(session.role==="admin"){
+          var btnDel = document.createElement("button");
+          btnDel.className = "btn ghost small";
+          btnDel.type = "button";
+          btnDel.textContent = "Excluir dívida";
+          btnDel.addEventListener("click", function(){ deleteDebtAction(d); });
+          actions.appendChild(btnDel);
+        }
+        card.appendChild(actions);
+
+        grid.appendChild(card);
+
+        var opt = document.createElement("option");
+        opt.value = d._id;
+        opt.textContent = d.name;
+        filterSel.appendChild(opt);
+      });
+
+    filterSel.value = existingFilterValue && Array.from(filterSel.options).some(function(o){return o.value===existingFilterValue;})
+      ? existingFilterValue : "all";
+  }
+
+  function renderPaymentsTable(){
+    var body = document.getElementById("paymentsBody");
+    var empty = document.getElementById("paymentsEmpty");
+    var filter = document.getElementById("filterDebt").value;
+    body.innerHTML = "";
+
+    var debtsById = {};
+    state.debts.forEach(function(d){ debtsById[d._id] = d; });
+
+    var rows = state.payments
+      .filter(function(p){ return filter==="all" || p.debtId===filter; })
+      .slice()
+      .sort(function(a,b){
+        if(a.date!==b.date) return a.date < b.date ? 1 : -1;
+        return (b.createdAt||0)-(a.createdAt||0);
+      });
+
+    if(rows.length===0){ empty.classList.remove("hidden"); } else { empty.classList.add("hidden"); }
+
+    rows.forEach(function(p){
+      var tr = document.createElement("tr");
+      var debt = debtsById[p.debtId];
+      var tdDate = document.createElement("td"); tdDate.textContent = fmtDate(p.date);
+      var tdDebt = document.createElement("td"); tdDebt.textContent = debt ? debt.name : "(removida)";
+      var tdAmount = document.createElement("td"); tdAmount.className="amount"; tdAmount.textContent = brl(p.amount);
+      var tdNote = document.createElement("td"); tdNote.textContent = p.note || "";
+      var tdActions = document.createElement("td");
+      if(session.role==="admin"){
+        var del = document.createElement("button");
+        del.className = "btn ghost small";
+        del.type = "button";
+        del.textContent = "remover";
+        del.addEventListener("click", function(){ deletePaymentAction(p); });
+        tdActions.appendChild(del);
+      }
+      tr.appendChild(tdDate); tr.appendChild(tdDebt); tr.appendChild(tdAmount); tr.appendChild(tdNote); tr.appendChild(tdActions);
+      body.appendChild(tr);
+    });
+  }
+  document.getElementById("filterDebt").addEventListener("change", renderPaymentsTable);
+
+  function renderUsers(){
+    var body = document.getElementById("usersBody");
+    body.innerHTML = "";
+    state.appusers.forEach(function(u){
+      var tr = document.createElement("tr");
+      var tdName = document.createElement("td");
+      tdName.textContent = (u.displayName||u.email||u._id) + " (" + (u.email||u._id) + ")";
+      var tdRole = document.createElement("td");
+      tdRole.textContent = u.role;
+      var tdActions = document.createElement("td");
+      if(session && session.role==="admin"){
+        var del = document.createElement("button");
+        del.className = "btn ghost small";
+        del.type = "button";
+        del.textContent = "remover acesso";
+        del.addEventListener("click", function(){ deleteUserAction(u); });
+        if(u._id===session.uid){ del.disabled = true; del.title="Você não pode remover seu próprio usuário."; }
+        tdActions.appendChild(del);
+      }
+      tr.appendChild(tdName); tr.appendChild(tdRole); tr.appendChild(tdActions);
+      body.appendChild(tr);
+    });
+  }
+
+  // ---------------------------------------------------------------
+  // Debt / payment actions
+  // ---------------------------------------------------------------
+  document.getElementById("btnAddDebt").addEventListener("click", function(){
+    document.getElementById("formDebt").reset();
+    document.getElementById("debtDate").value = todayIso();
+    openModal("modalDebt");
+  });
+
+  document.getElementById("formDebt").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var name = document.getElementById("debtName").value.trim();
+    var amount = parseFloat(document.getElementById("debtAmount").value);
+    var date = document.getElementById("debtDate").value;
+    var note = document.getElementById("debtNote").value.trim();
+    if(!name || !(amount>0) || !date) return;
+    var id = uid("debt");
+    try{
+      await setDoc(doc(db, "debts", id), {
+        name: name, originalAmount: amount, startDate: date, note: note,
+        archived: false, createdAt: Date.now()
+      });
+      closeModal("modalDebt");
+      showToast("Dívida cadastrada.");
+    }catch(e){ showToast("Não deu para salvar a dívida agora."); }
+  });
+
+  function deleteDebtAction(d){
+    if(!confirm('Excluir a dívida "'+d.name+'"? Os pagamentos lançados nela continuam no histórico, mas ela some da lista.')) return;
+    deleteDoc(doc(db, "debts", d._id)).then(function(){
+      showToast("Dívida removida.");
+    }, function(){ showToast("Não deu para remover agora."); });
+  }
+
+  function openPaymentModal(d){
+    document.getElementById("formPayment").reset();
+    document.getElementById("paymentDebtId").value = d._id;
+    document.getElementById("paymentDebtLabel").textContent = "Dívida: " + d.name;
+    document.getElementById("paymentDate").value = todayIso();
+    openModal("modalPayment");
+  }
+
+  document.getElementById("formPayment").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var debtId = document.getElementById("paymentDebtId").value;
+    var amount = parseFloat(document.getElementById("paymentAmount").value);
+    var date = document.getElementById("paymentDate").value;
+    var note = document.getElementById("paymentNote").value.trim();
+    if(!debtId || !(amount>0) || !date) return;
+    var id = uid("pay");
+    try{
+      await setDoc(doc(db, "payments", id), {
+        debtId: debtId, amount: amount, date: date, note: note, createdAt: Date.now()
+      });
+      closeModal("modalPayment");
+      showToast("Pagamento registrado.");
+    }catch(e){ showToast("Não deu para salvar o pagamento agora."); }
+  });
+
+  function deletePaymentAction(p){
+    if(!confirm("Remover este pagamento do histórico?")) return;
+    deleteDoc(doc(db, "payments", p._id)).then(function(){
+      showToast("Pagamento removido.");
+    }, function(){ showToast("Não deu para remover agora."); });
+  }
+
+  // ---------------------------------------------------------------
+  // Users admin
+  //
+  // Creating a Firebase Auth user from client code signs you in as THAT
+  // new user, which would kick the admin out of their own session. To
+  // avoid that, we create the user under a throwaway secondary Firebase
+  // App instance, then immediately sign that instance out and discard it.
+  // The admin's own session (on the default app) is never touched.
+  // ---------------------------------------------------------------
+  document.getElementById("btnManageUsers").addEventListener("click", function(){
+    document.getElementById("generatedPassBox").classList.add("hidden");
+    document.getElementById("formNewUser").reset();
+    openModal("modalUsers");
+  });
+
+  document.getElementById("formNewUser").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var email = document.getElementById("newUserEmail").value.trim();
+    var display = document.getElementById("newUserDisplay").value.trim();
+    var role = document.getElementById("newUserRole").value;
+    if(!email || !display) return;
+
+    var password = randomPassword();
+    var secondaryApp = null;
+    try{
+      secondaryApp = initializeApp(cfg, "secondary-" + Date.now());
+      var secondaryAuth = getAuth(secondaryApp);
+      var cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+      var newUid = cred.user.uid;
+      await signOut(secondaryAuth);
+
+      await setDoc(doc(db, "appusers", newUid), {
+        email: email, displayName: display, role: role, createdAt: Date.now()
+      });
+
+      var box = document.getElementById("generatedPassBox");
+      box.textContent = 'Usuário "'+email+'" criado. Senha gerada (copie agora, ela não aparece de novo): '+password;
+      box.classList.remove("hidden");
+      document.getElementById("formNewUser").reset();
+      showToast("Usuário criado.");
+    }catch(e){
+      var msg = "Não deu para criar o usuário agora.";
+      if(e && e.code === "auth/email-already-in-use") msg = "Já existe uma conta com esse e-mail.";
+      if(e && e.code === "auth/weak-password") msg = "Senha gerada foi rejeitada, tente de novo.";
+      showToast(msg);
+    }finally{
+      if(secondaryApp){ try{ await deleteApp(secondaryApp); }catch(e2){} }
+    }
+  });
+
+  function deleteUserAction(u){
+    if(u._id===session.uid) return;
+    if(!confirm('Remover o acesso de "'+(u.displayName||u.email||u._id)+'"? Isso só remove o perfil no app; para apagar a conta de login por completo, remova-a também em Authentication no Console do Firebase.')) return;
+    deleteDoc(doc(db, "appusers", u._id)).then(function(){
+      showToast("Acesso removido do painel. Para apagar o login por completo, remova a conta em Authentication no Console do Firebase.");
+    }, function(){ showToast("Não deu para remover agora."); });
+  }
+
+  })();
+</script>
+</body>
+</html>
