@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';document.head.appendChild(s);"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/emailjs-com/3.2.0/email.min.js';document.head.appendChild(s);"></script>
 <style>
   /* ---- tokens: proporção áurea 60/30/10 ---- */
   /* 60% Grafite carvão #1C1F22 · 30% Branco Polar #EDF0EE · 10% Verde esmeralda #10B26C */
@@ -177,6 +178,11 @@
   main{ flex:1; padding:22px clamp(16px,4vw,32px) 60px; max-width:1180px; width:100%; margin:0 auto; }
 
   .section-title{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:34px 0 14px; }
+  .trial-card{
+    display:flex; align-items:center; gap:8px; margin:18px 0 0;
+    background:var(--accent-soft); border:1px solid var(--accent); color:var(--accent-strong);
+    border-radius:10px; padding:9px 14px; font-size:.82rem; font-weight:600;
+  }
   .section-title h2{ font-size:1.15rem; margin:0; }
   .section-title .hint{ font-size:.82rem; color:var(--ink-muted); }
 
@@ -343,6 +349,8 @@
   </header>
 
   <main>
+    <div id="trialCard" class="trial-card hidden"><span id="trialCardText"></span></div>
+
     <div class="section-title">
       <h2>Visão geral</h2>
       <span class="hint" id="lastUpdatedHint"></span>
@@ -586,11 +594,133 @@
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import {
     getFirestore, doc, getDoc, setDoc, deleteDoc,
-    collection, onSnapshot, query, where, getDocs
+    collection, onSnapshot, query, where, getDocs, serverTimestamp
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
   (function(){
   "use strict";
+
+  // ---------------------------------------------------------------
+  // Teste grátis / assinatura por base
+  // ---------------------------------------------------------------
+  var TRIAL_DAYS = 30;
+  var TRIAL_PRICE_LABEL = "R$ 19,99/mês";
+  var SUBSCRIBE_INTEREST_TO = "gramindasilva@gmail.com";
+  // Preencha com os valores da sua conta em https://www.emailjs.com (Service, Template e Public Key).
+  // Enquanto estiverem com esses valores de exemplo, o envio de e-mail falha silenciosamente
+  // (o interesse continua sendo gravado no Firestore, em "subscriptionInterest").
+  var EMAILJS_SERVICE_ID = "SEU_SERVICE_ID";
+  var EMAILJS_TEMPLATE_ID = "SEU_TEMPLATE_ID";
+  var EMAILJS_PUBLIC_KEY = "SUA_PUBLIC_KEY";
+  try{
+    if(window.emailjs && EMAILJS_PUBLIC_KEY !== "SUA_PUBLIC_KEY") window.emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+  }catch(e){ /* emailjs não carregou (rede bloqueada); segue sem e-mail */ }
+
+  function toMillisSafe(v){
+    if(v===null || v===undefined) return null;
+    if(typeof v.toMillis === "function") return v.toMillis();
+    if(v instanceof Date) return v.getTime();
+    if(typeof v === "number") return v;
+    return null;
+  }
+  // Calcula o estado de acesso de uma base a partir dos campos trialStartedAt/
+  // paidUntil/blocked. Pura (recebe nowMs em vez de usar Date.now() direto) pra
+  // dar pra testar sem precisar de um relógio de verdade.
+  function computeBaseAccess(base, nowMs){
+    if(!base) return { state:"missing" };
+    if(base.blocked) return { state:"blocked" };
+    var paidUntilMs = toMillisSafe(base.paidUntil);
+    if(paidUntilMs && paidUntilMs > nowMs){
+      return { state:"paid", daysLeft: Math.ceil((paidUntilMs-nowMs)/86400000), untilMs: paidUntilMs };
+    }
+    var startMs = toMillisSafe(base.trialStartedAt);
+    if(!startMs) return { state:"trial-not-started" };
+    var daysLeft = Math.ceil(TRIAL_DAYS - (nowMs-startMs)/86400000);
+    if(daysLeft <= 0) return { state:"expired" };
+    return { state:"trial", daysLeft: daysLeft };
+  }
+
+  // Controla os avisos únicos por sessão (não repetir o mesmo alerta/toast
+  // várias vezes enquanto o snapshot da base dispara de novo).
+  var trialFlags = { welcomed:false, renewalAsked:false };
+
+  function notifySubscriptionInterest(){
+    try{
+      setDoc(doc(collection(db, "subscriptionInterest")), {
+        baseId: session.baseId,
+        uid: session.uid,
+        displayName: session.displayName || "",
+        email: session.email || "",
+        createdAt: serverTimestamp()
+      }).catch(function(e){ console.error("subscriptionInterest setDoc falhou", e); });
+    }catch(e){ console.error("subscriptionInterest falhou", e); }
+
+    try{
+      if(window.emailjs && EMAILJS_PUBLIC_KEY !== "SUA_PUBLIC_KEY"){
+        window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+          to_email: SUBSCRIBE_INTEREST_TO,
+          base_id: session.baseId,
+          user_name: session.displayName || "",
+          user_email: session.email || ""
+        }).catch(function(e){ console.error("emailjs falhou", e); });
+      }
+    }catch(e){ console.error("emailjs falhou", e); }
+
+    showToast("Interesse registrado! Em breve entraremos em contato.");
+  }
+
+  function handleTrialAndSubscription(b){
+    if(!session || session.role === "master") return;
+    var card = document.getElementById("trialCard");
+    var cardText = document.getElementById("trialCardText");
+    if(!card || !cardText) return;
+
+    // Primeiro login desta base: inicia a contagem do teste grátis.
+    if(!b.trialStartedAt && !b.paidUntil){
+      setDoc(doc(db, "bases", session.baseId), { trialStartedAt: serverTimestamp() }, { merge:true })
+        .catch(function(e){ console.error("trialStartedAt setDoc falhou", e); });
+      if(!trialFlags.welcomed){
+        trialFlags.welcomed = true;
+        showToast("Seu acesso está em período de teste grátis por 30 dias.");
+      }
+      card.classList.add("hidden");
+      return;
+    }
+
+    var access = computeBaseAccess(b, Date.now());
+
+    if(access.state === "expired"){
+      card.classList.add("hidden");
+      showToast("Seu período de teste acabou. Procure o administrador para continuar.");
+      signOut(auth);
+      return;
+    }
+
+    if(access.state === "paid"){
+      card.classList.add("hidden");
+      if(access.daysLeft <= 5 && !trialFlags.renewalAsked){
+        trialFlags.renewalAsked = true;
+        if(confirm("Faltam " + access.daysLeft + " dia(s) para o vencimento do seu plano. Deseja continuar por " + TRIAL_PRICE_LABEL + "?")){
+          notifySubscriptionInterest();
+        }
+      }
+      return;
+    }
+
+    if(access.state === "trial"){
+      cardText.textContent = "Teste grátis: faltam " + access.daysLeft + " dia(s).";
+      card.classList.remove("hidden");
+      if(access.daysLeft <= 3 && !trialFlags.renewalAsked){
+        trialFlags.renewalAsked = true;
+        if(confirm("Faltam " + access.daysLeft + " dia(s) do seu teste grátis. Deseja continuar usando por " + TRIAL_PRICE_LABEL + "?")){
+          notifySubscriptionInterest();
+        }
+      }
+      return;
+    }
+
+    card.classList.add("hidden");
+  }
 
   // ---------------------------------------------------------------
   // Helpers
@@ -615,6 +745,13 @@
     var m = String(d.getMonth()+1).padStart(2,"0");
     var day = String(d.getDate()).padStart(2,"0");
     return d.getFullYear()+"-"+m+"-"+day;
+  }
+  function fmtDateFromMs(ms){
+    if(!ms) return "";
+    var d = new Date(ms);
+    var dd = String(d.getDate()).padStart(2,"0");
+    var mm = String(d.getMonth()+1).padStart(2,"0");
+    return dd+"/"+mm+"/"+d.getFullYear();
   }
   function uid(prefix){
     return prefix+"_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
@@ -723,7 +860,8 @@
   }
   window.__saldoZeroPure = {
     totalOriginal: totalOriginal, totalPaid: totalPaid, totalRemaining: totalRemaining, buildChartSeries: buildChartSeries,
-    sanitizeUsername: sanitizeUsername, resolveLoginEmail: resolveLoginEmail, isSyntheticEmail: isSyntheticEmail, usernameFromEmail: usernameFromEmail
+    sanitizeUsername: sanitizeUsername, resolveLoginEmail: resolveLoginEmail, isSyntheticEmail: isSyntheticEmail, usernameFromEmail: usernameFromEmail,
+    computeBaseAccess: computeBaseAccess
   };
 
   // ---------------------------------------------------------------
@@ -796,6 +934,10 @@
     if(unsubUsers) unsubUsers();
     if(unsubMe) unsubMe();
     if(unsubBaseStatus) unsubBaseStatus();
+    trialFlags.welcomed = false;
+    trialFlags.renewalAsked = false;
+    var card = document.getElementById("trialCard");
+    if(card) card.classList.add("hidden");
     document.getElementById("app").classList.add("hidden");
     document.getElementById("loginScreen").classList.remove("hidden");
     document.getElementById("loginPass").value = "";
@@ -962,6 +1104,8 @@
       } else if(b.blocked){
         showToast("Seu acesso foi bloqueado. Procure o administrador.");
         signOut(auth);
+      } else {
+        handleTrialAndSubscription(b);
       }
     });
 
@@ -1414,6 +1558,25 @@
           tag.style.marginLeft = "6px";
           tag.textContent = "bloqueada";
           tdName.appendChild(tag);
+        } else if(d.id !== session.baseId){
+          var access = computeBaseAccess(b, Date.now());
+          var statusTag = document.createElement("span");
+          statusTag.style.marginLeft = "6px";
+          statusTag.style.fontSize = ".74rem";
+          if(access.state === "paid"){
+            statusTag.className = "tag-done";
+            statusTag.textContent = "pago até " + fmtDateFromMs(access.untilMs);
+          } else if(access.state === "trial"){
+            statusTag.className = "tag-done";
+            statusTag.textContent = "teste: " + access.daysLeft + "d restantes";
+          } else if(access.state === "expired"){
+            statusTag.className = "tag-blocked";
+            statusTag.textContent = "teste expirado";
+          } else if(access.state === "trial-not-started"){
+            statusTag.className = "tag-blocked";
+            statusTag.textContent = "ainda não logou";
+          }
+          tdName.appendChild(statusTag);
         }
         var tdId = document.createElement("td");
         tdId.style.color = "var(--ink-muted)";
@@ -1424,6 +1587,13 @@
         tdActions.style.gap = "6px";
         tdActions.style.flexWrap = "wrap";
         if(d.id !== session.baseId){
+          var pay = document.createElement("button");
+          pay.className = "btn ghost small";
+          pay.type = "button";
+          pay.textContent = "registrar pagamento";
+          pay.addEventListener("click", function(){ registerPaymentAction(d.id, b.name || d.id, b); });
+          tdActions.appendChild(pay);
+
           var toggle = document.createElement("button");
           toggle.className = "btn ghost small";
           toggle.type = "button";
@@ -1503,6 +1673,35 @@
       await renderBasesTable();
     }catch(e){
       showToast("Não deu para "+(currentlyBlocked?"desbloquear":"bloquear")+" a base agora.");
+    }
+  }
+
+  // Registra N meses de pagamento pra uma base: empilha em cima do
+  // paidUntil atual se ele ainda estiver no futuro, ou começa a contar
+  // a partir de agora. Libera o acesso (some o card de teste) por esse
+  // período, mesmo que o teste grátis já tenha vencido.
+  async function registerPaymentAction(baseId, baseName, base){
+    if(baseId === session.baseId){
+      showToast("A sua própria base não precisa de pagamento.");
+      return;
+    }
+    var raw = prompt('Quantos meses de acesso o(a) "'+baseName+'" pagou?', "1");
+    if(raw === null) return;
+    var months = parseInt(raw, 10);
+    if(!months || months <= 0){
+      showToast("Informe um número de meses válido.");
+      return;
+    }
+    var nowMs = Date.now();
+    var currentUntilMs = toMillisSafe(base && base.paidUntil);
+    var baseMs = (currentUntilMs && currentUntilMs > nowMs) ? currentUntilMs : nowMs;
+    var newUntilMs = baseMs + months * 30 * 86400000;
+    try{
+      await setDoc(doc(db,"bases",baseId), { paidUntil: new Date(newUntilMs) }, { merge:true });
+      showToast('Pagamento registrado! Acesso de "'+baseName+'" liberado até '+fmtDateFromMs(newUntilMs)+".");
+      await renderBasesTable();
+    }catch(e){
+      showToast("Não deu para registrar o pagamento agora.");
     }
   }
 
