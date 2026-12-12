@@ -106,6 +106,7 @@
     background:var(--accent);
     color:#07140E;
     width:100%;
+    white-space:nowrap;
   }
   .btn:hover{ filter:brightness(1.08); }
   .btn.secondary{
@@ -144,7 +145,10 @@
   .brand{ display:flex; align-items:center; gap:10px; }
   .brand svg{ width:26px; height:26px; color:var(--accent-strong); }
   .brand .wordmark{ font-family:var(--font-display); font-weight:700; font-size:1.15rem; }
-  .topbar-right{ display:flex; align-items:center; gap:10px; }
+  .topbar-right{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; max-width:100%; }
+  @media (max-width:760px){
+    .topbar-right{ width:100%; }
+  }
   .user-chip{
     display:flex; align-items:center; gap:8px;
     background:var(--surface); border:1px solid var(--border);
@@ -791,6 +795,14 @@
         try{ await migrateLegacyAccountToOwnBase(user.uid, data); }catch(e){ /* tenta de novo no próximo snapshot */ }
         return; // o próprio migrateLegacyAccountToOwnBase já atualiza o doc, o que dispara este listener de novo
       }
+      // A migração acima pode ter sido interrompida no meio (ex.: regras do
+      // Firestore ainda não atualizadas quando ela rodou pela 1ª vez — o
+      // perfil já ganhou baseId, mas a base e/ou as dívidas antigas podem
+      // ter ficado sem o baseId correspondente). Isso é seguro de rodar de
+      // novo sempre: não faz nada se já estiver tudo certo.
+      if(data && data.role === "master" && data.baseId){
+        try{ await ensureMasterBaseIsComplete(data.baseId, user.uid, data); }catch(e){ /* tenta de novo no próximo login */ }
+      }
 
       session = {
         uid: user.uid,
@@ -845,6 +857,28 @@
       if(!d.data().baseId) jobs.push(setDoc(doc(db,"payments",d.id), { baseId: baseId }, { merge:true }));
     });
     await Promise.all(jobs);
+  }
+
+  // Repairs a master account's own base if an earlier migration got cut off
+  // partway through (e.g. the Firestore rules hadn't been published yet).
+  // Safe to call every login: each step is a no-op once it's already done.
+  async function ensureMasterBaseIsComplete(baseId, myUid, myData){
+    var baseDoc = await getDoc(doc(db, "bases", baseId));
+    if(!baseDoc.exists()){
+      await setDoc(doc(db, "bases", baseId), {
+        name: (myData && myData.displayName) || "Minha base", createdAt: Date.now(), createdBy: myUid
+      });
+    }
+    var jobs = [];
+    var debtsSnap = await getDocs(collection(db, "debts"));
+    debtsSnap.forEach(function(d){
+      if(!d.data().baseId) jobs.push(setDoc(doc(db,"debts",d.id), { baseId: baseId }, { merge:true }));
+    });
+    var paysSnap = await getDocs(collection(db, "payments"));
+    paysSnap.forEach(function(d){
+      if(!d.data().baseId) jobs.push(setDoc(doc(db,"payments",d.id), { baseId: baseId }, { merge:true }));
+    });
+    if(jobs.length) await Promise.all(jobs);
   }
 
   document.getElementById("btnLogout").addEventListener("click", function(){
