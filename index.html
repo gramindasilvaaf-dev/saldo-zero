@@ -268,9 +268,10 @@
     font-family:monospace; font-size:.9rem; margin-top:10px; word-break:break-all;
   }
 
-  footer.app-footer{
+  .app-footer{
     text-align:center; font-size:.76rem; color:var(--ink-muted); padding:18px 16px 26px;
   }
+  .app-footer a{ color:var(--ink-muted); text-decoration:underline; }
 
   #bootError{
     max-width:460px; margin:40px auto; padding:16px 20px; background:var(--danger-soft);
@@ -309,6 +310,7 @@
       <button type="submit" class="btn" id="loginSubmit">Entrar</button>
     </form>
     <p class="login-hint" id="loginHint">Carregando…</p>
+    <p class="app-footer">Desenvolvido por Edmar Junior · <a href="mailto:gramindasilvaaf@gmail.com">gramindasilvaaf@gmail.com</a></p>
   </div>
 </div>
 
@@ -417,7 +419,7 @@
     </div>
   </main>
 
-  <footer class="app-footer">Saldo Zero — hospedado no Firebase, com login próprio para cada pessoa autorizada.</footer>
+  <footer class="app-footer">Saldo Zero · desenvolvido por Edmar Junior · <a href="mailto:gramindasilvaaf@gmail.com">gramindasilvaaf@gmail.com</a></footer>
 </div>
 
 <!-- ============== MODAL: nova dívida ============== -->
@@ -950,11 +952,14 @@
   function subscribeAll(){
     // Fica de olho no status da própria base: se o master bloquear (ou
     // excluir) a base enquanto a pessoa está usando o app, ela é
-    // desconectada na hora, com a mesma mensagem usada na exclusão.
+    // desconectada na hora.
     unsubBaseStatus = onSnapshot(doc(db, "bases", session.baseId), function(snap){
       var b = snap.exists() ? snap.data() : null;
-      if(!b || b.blocked){
+      if(!b){
         showToast("Seu acesso foi removido. Fale com o administrador.");
+        signOut(auth);
+      } else if(b.blocked){
+        showToast("Seu acesso foi bloqueado. Procure o administrador.");
         signOut(auth);
       }
     });
