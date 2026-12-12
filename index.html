@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';document.head.appendChild(s);"></script>
 <style>
   /* ---- tokens: light (default) ---- */
   :root{
@@ -778,10 +778,20 @@
   // ---------------------------------------------------------------
   function renderAll(){
     renderTiles();
-    renderChart();
+    try{ renderChart(); }catch(e){ showChartUnavailable(); }
     renderDebts();
     renderPaymentsTable();
     document.getElementById("lastUpdatedHint").textContent = "atualizado agora";
+  }
+
+  function showChartUnavailable(){
+    var wrap = document.querySelector(".chart-wrap");
+    var empty = document.getElementById("chartEmpty");
+    if(wrap) wrap.classList.add("hidden");
+    if(empty){
+      empty.classList.remove("hidden");
+      empty.querySelector("div").textContent = "Não consegui carregar a biblioteca do gráfico agora (provável bloqueio da rede). Os valores acima continuam corretos; tente recarregar a página depois.";
+    }
   }
 
   function remainingForDebt(debtId, originalAmount){
@@ -811,6 +821,10 @@
     var empty = document.getElementById("chartEmpty");
     if(series.length===0){
       wrap.classList.add("hidden"); empty.classList.remove("hidden");
+      return;
+    }
+    if(typeof Chart === "undefined"){
+      showChartUnavailable();
       return;
     }
     wrap.classList.remove("hidden"); empty.classList.add("hidden");
