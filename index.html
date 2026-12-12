@@ -648,13 +648,25 @@
   // várias vezes enquanto o snapshot da base dispara de novo).
   var trialFlags = { welcomed:false, renewalAsked:false };
 
+  // Login é por usuário (sem telefone/e-mail obrigatório), então sem isso
+  // não teria como retornar o contato de quem demonstrou interesse. Por
+  // isso pede um telefone ou e-mail de contato nesse momento específico.
   function notifySubscriptionInterest(){
+    var contact = prompt("Deixe um telefone (com DDD) ou e-mail para contato sobre a assinatura:", "");
+    if(contact === null) return; // cancelou
+    contact = contact.trim();
+    if(!contact){
+      showToast("Informe um telefone ou e-mail para que possamos entrar em contato.");
+      return;
+    }
+
     try{
       setDoc(doc(collection(db, "subscriptionInterest")), {
         baseId: session.baseId,
         uid: session.uid,
         displayName: session.displayName || "",
         email: session.email || "",
+        contact: contact,
         createdAt: serverTimestamp()
       }).catch(function(e){ console.error("subscriptionInterest setDoc falhou", e); });
     }catch(e){ console.error("subscriptionInterest falhou", e); }
@@ -665,7 +677,8 @@
           to_email: SUBSCRIBE_INTEREST_TO,
           base_id: session.baseId,
           user_name: session.displayName || "",
-          user_email: session.email || ""
+          user_email: session.email || "",
+          user_contact: contact
         }).catch(function(e){ console.error("emailjs falhou", e); });
       }
     }catch(e){ console.error("emailjs falhou", e); }
