@@ -283,8 +283,8 @@
 
     <form id="loginForm" autocomplete="off">
       <div class="field">
-        <label for="loginEmail">E-mail</label>
-        <input id="loginEmail" name="email" type="email" autocomplete="username" required>
+        <label for="loginEmail">Usuário</label>
+        <input id="loginEmail" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
       </div>
       <div class="field">
         <label for="loginPass">Senha</label>
@@ -463,7 +463,7 @@
 
     <div class="users-table-wrap table-scroll">
       <table class="ledger" id="usersTable">
-        <thead><tr><th>E-mail</th><th>Perfil</th><th></th></tr></thead>
+        <thead><tr><th>Usuário</th><th>Perfil</th><th></th></tr></thead>
         <tbody id="usersBody"></tbody>
       </table>
     </div>
@@ -471,12 +471,12 @@
     <h3 style="margin-top:22px;font-size:1rem;">Novo usuário</h3>
     <form id="formNewUser">
       <div class="field">
-        <label for="newUserEmail">E-mail de acesso</label>
-        <input id="newUserEmail" type="email" required placeholder="ex.: maria@email.com">
+        <label for="newUserEmail">Usuário de acesso</label>
+        <input id="newUserEmail" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="ex.: edmar.junior">
       </div>
       <div class="field">
         <label for="newUserDisplay">Nome de exibição</label>
-        <input id="newUserDisplay" required placeholder="ex.: Maria">
+        <input id="newUserDisplay" required placeholder="ex.: Edmar Gramim da Silva Junior">
       </div>
       <div class="field">
         <label for="newUserRole">Perfil</label>
@@ -565,6 +565,33 @@
     for(var i=0;i<bytes.length;i++){ out += alphabet[bytes[i] % alphabet.length]; }
     return out;
   }
+  // Firebase Auth only accepts email-shaped identifiers, but we want people
+  // to log in with a plain username (e.g. "edmar.junior"), not an email.
+  // We turn a username into a fake-but-valid email under a fixed fake domain
+  // behind the scenes; a value that already looks like a real email (has an
+  // "@") is left untouched, so existing accounts created with a real email
+  // keep working exactly as before.
+  var USERNAME_FAKE_DOMAIN = "saldozero.local";
+  function sanitizeUsername(raw){
+    return String(raw||"")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD").replace(/[̀-ͯ]/g, "") // remove acentos
+      .replace(/\s+/g, ".")
+      .replace(/[^a-z0-9._-]/g, "");
+  }
+  function resolveLoginEmail(raw){
+    var v = String(raw||"").trim();
+    if(v.indexOf("@") !== -1) return v; // já é um e-mail de verdade, usa como está
+    return sanitizeUsername(v) + "@" + USERNAME_FAKE_DOMAIN;
+  }
+  function isSyntheticEmail(email){
+    return String(email||"").slice(-(USERNAME_FAKE_DOMAIN.length+1)) === ("@"+USERNAME_FAKE_DOMAIN);
+  }
+  function usernameFromEmail(email){
+    var e = String(email||"");
+    return isSyntheticEmail(e) ? e.slice(0, e.length - USERNAME_FAKE_DOMAIN.length - 1) : e;
+  }
   function showToast(msg){
     var t = document.getElementById("toast");
     t.textContent = msg;
@@ -632,7 +659,10 @@
     }
     return series;
   }
-  window.__saldoZeroPure = { totalOriginal: totalOriginal, totalPaid: totalPaid, totalRemaining: totalRemaining, buildChartSeries: buildChartSeries };
+  window.__saldoZeroPure = {
+    totalOriginal: totalOriginal, totalPaid: totalPaid, totalRemaining: totalRemaining, buildChartSeries: buildChartSeries,
+    sanitizeUsername: sanitizeUsername, resolveLoginEmail: resolveLoginEmail, isSyntheticEmail: isSyntheticEmail, usernameFromEmail: usernameFromEmail
+  };
 
   // ---------------------------------------------------------------
   // Firebase init
@@ -654,7 +684,7 @@
       onAuthStateChanged(auth, function(user){
         if(user){ enterApp(user); } else { showLogin(); }
       });
-      document.getElementById("loginHint").textContent = "Entre com seu e-mail e senha.";
+      document.getElementById("loginHint").textContent = "Entre com seu usuário e senha.";
     }catch(e){
       bootError.textContent = "Não consegui iniciar o Firebase: " + (e && e.message ? e.message : e);
       bootError.classList.remove("hidden");
@@ -675,15 +705,16 @@
     document.getElementById("loginForm").addEventListener("submit", async function(ev){
       ev.preventDefault();
       hideLoginError();
-      var email = document.getElementById("loginEmail").value.trim();
+      var rawUsername = document.getElementById("loginEmail").value.trim();
+      var email = resolveLoginEmail(rawUsername);
       var password = document.getElementById("loginPass").value;
       var btn = document.getElementById("loginSubmit");
-      if(!email || !password) return;
+      if(!rawUsername || !password) return;
       btn.disabled = true; btn.textContent = "Entrando…";
       try{
         await signInWithEmailAndPassword(auth, email, password);
       }catch(e){
-        showLoginError("E-mail ou senha incorretos.");
+        showLoginError("Usuário ou senha incorretos.");
       }finally{
         btn.disabled = false; btn.textContent = "Entrar";
       }
@@ -1000,7 +1031,8 @@
     state.appusers.forEach(function(u){
       var tr = document.createElement("tr");
       var tdName = document.createElement("td");
-      tdName.textContent = (u.displayName||u.email||u._id) + " (" + (u.email||u._id) + ")";
+      var uname = u.username || usernameFromEmail(u.email) || u._id;
+      tdName.textContent = (u.displayName||uname) + " (" + uname + ")";
       var tdRole = document.createElement("td");
       tdRole.textContent = u.role;
       var tdActions = document.createElement("td");
@@ -1111,10 +1143,16 @@
 
   document.getElementById("formNewUser").addEventListener("submit", async function(ev){
     ev.preventDefault();
-    var email = document.getElementById("newUserEmail").value.trim();
+    var rawUsername = document.getElementById("newUserEmail").value.trim();
     var display = document.getElementById("newUserDisplay").value.trim();
     var role = document.getElementById("newUserRole").value;
-    if(!email || !display) return;
+    if(!rawUsername || !display) return;
+    var email = resolveLoginEmail(rawUsername);
+    var username = isSyntheticEmail(email) ? usernameFromEmail(email) : rawUsername;
+    if(isSyntheticEmail(email) && !username){
+      showToast("Digite um usuário válido (letras, números, ponto, hífen).");
+      return;
+    }
 
     var password = randomPassword();
     var secondaryApp = null;
@@ -1126,17 +1164,17 @@
       await signOut(secondaryAuth);
 
       await setDoc(doc(db, "appusers", newUid), {
-        email: email, displayName: display, role: role, createdAt: Date.now()
+        email: email, username: username, displayName: display, role: role, createdAt: Date.now()
       });
 
       var box = document.getElementById("generatedPassBox");
-      box.textContent = 'Usuário "'+email+'" criado. Senha gerada (copie agora, ela não aparece de novo): '+password;
+      box.textContent = 'Usuário "'+username+'" criado. Senha gerada (copie agora, ela não aparece de novo): '+password;
       box.classList.remove("hidden");
       document.getElementById("formNewUser").reset();
       showToast("Usuário criado.");
     }catch(e){
       var msg = "Não deu para criar o usuário agora.";
-      if(e && e.code === "auth/email-already-in-use") msg = "Já existe uma conta com esse e-mail.";
+      if(e && e.code === "auth/email-already-in-use") msg = "Já existe um usuário com esse nome.";
       if(e && e.code === "auth/weak-password") msg = "Senha gerada foi rejeitada, tente de novo.";
       showToast(msg);
     }finally{
