@@ -308,6 +308,7 @@
     </div>
     <div class="topbar-right">
       <button class="btn ghost small" id="btnManageUsers" type="button">Gerenciar usuários</button>
+      <button class="btn ghost small hidden" id="btnManageBases" type="button">Gerenciar bases</button>
       <div class="user-chip">
         <span class="avatar" id="userAvatar">?</span>
         <span id="userDisplayName">—</span>
@@ -459,7 +460,7 @@
 <div class="modal-backdrop hidden" id="modalUsers">
   <div class="modal" style="max-width:520px;">
     <h3>Gerenciar usuários</h3>
-    <p class="modal-sub">Crie um login para cada pessoa que pode acessar este painel. Só quem tem perfil "admin" vê esta tela.</p>
+    <p class="modal-sub">Crie um login para cada pessoa da sua base. Elas só vão ver os registros da mesma base que você.</p>
 
     <div class="users-table-wrap table-scroll">
       <table class="ledger" id="usersTable">
@@ -472,11 +473,11 @@
     <form id="formNewUser">
       <div class="field">
         <label for="newUserEmail">Usuário de acesso</label>
-        <input id="newUserEmail" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="ex.: edmar.junior">
+        <input id="newUserEmail" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="ex.: maria.silva">
       </div>
       <div class="field">
         <label for="newUserDisplay">Nome de exibição</label>
-        <input id="newUserDisplay" required placeholder="ex.: Edmar Gramim da Silva Junior">
+        <input id="newUserDisplay" required placeholder="ex.: Maria Silva">
       </div>
       <div class="field">
         <label for="newUserRole">Perfil</label>
@@ -491,6 +492,43 @@
 
     <div class="modal-foot">
       <button type="button" class="btn secondary" data-close-modal="modalUsers" style="flex:1;">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============== MODAL: gerenciar bases (só master) ============== -->
+<div class="modal-backdrop hidden" id="modalBases">
+  <div class="modal" style="max-width:520px;">
+    <h3>Gerenciar bases</h3>
+    <p class="modal-sub">Cada base é isolada: dívidas, pagamentos e usuários de uma base não aparecem em outra. Ao criar uma base, você já cadastra o primeiro admin dela.</p>
+
+    <div class="users-table-wrap table-scroll">
+      <table class="ledger" id="basesTable">
+        <thead><tr><th>Base</th><th></th></tr></thead>
+        <tbody id="basesBody"></tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:22px;font-size:1rem;">Nova base</h3>
+    <form id="formNewBase">
+      <div class="field">
+        <label for="newBaseName">Nome da base</label>
+        <input id="newBaseName" required placeholder="ex.: Equipe Financeiro">
+      </div>
+      <div class="field">
+        <label for="newBaseAdminUser">Usuário do admin desta base</label>
+        <input id="newBaseAdminUser" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="ex.: joao.souza">
+      </div>
+      <div class="field">
+        <label for="newBaseAdminDisplay">Nome de exibição do admin</label>
+        <input id="newBaseAdminDisplay" required placeholder="ex.: João Souza">
+      </div>
+      <button type="submit" class="btn">Criar base e admin</button>
+    </form>
+    <div id="generatedBasePassBox" class="generated-pass hidden"></div>
+
+    <div class="modal-foot">
+      <button type="button" class="btn secondary" data-close-modal="modalBases" style="flex:1;">Fechar</button>
     </div>
   </div>
 </div>
@@ -524,7 +562,7 @@
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import {
     getFirestore, doc, getDoc, setDoc, deleteDoc,
-    collection, onSnapshot
+    collection, onSnapshot, query, where, getDocs
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
   (function(){
@@ -741,20 +779,33 @@
     // Subscribe to our own profile doc first, to know our role, then unlock the UI.
     var myDocRef = doc(db, "appusers", user.uid);
     var gotProfile = false;
-    unsubMe = onSnapshot(myDocRef, function(snap){
+    unsubMe = onSnapshot(myDocRef, async function(snap){
       var data = snap.exists() ? snap.data() : null;
+
+      // Contas antigas (de antes de existir o conceito de "base") não têm
+      // baseId ainda. Na primeira vez que isso acontece, promovemos essa
+      // conta a "master", criamos a base dela e migramos as dívidas/
+      // pagamentos já existentes (sem baseId) para essa base. Isso só
+      // acontece uma vez; depois disso o documento já tem baseId e role.
+      if(data && !data.baseId){
+        try{ await migrateLegacyAccountToOwnBase(user.uid, data); }catch(e){ /* tenta de novo no próximo snapshot */ }
+        return; // o próprio migrateLegacyAccountToOwnBase já atualiza o doc, o que dispara este listener de novo
+      }
+
       session = {
         uid: user.uid,
         email: user.email,
         displayName: (data && data.displayName) || user.email,
-        role: (data && data.role) || "viewer"
+        role: (data && data.role) || "viewer",
+        baseId: data && data.baseId
       };
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("app").classList.remove("hidden");
       document.getElementById("userDisplayName").textContent = session.displayName;
       document.getElementById("userAvatar").textContent = (session.displayName||"?").slice(0,1).toUpperCase();
       document.getElementById("userRolePill").textContent = session.role;
-      document.getElementById("btnManageUsers").classList.toggle("hidden", session.role!=="admin");
+      document.getElementById("btnManageUsers").classList.toggle("hidden", session.role!=="admin" && session.role!=="master");
+      document.getElementById("btnManageBases").classList.toggle("hidden", session.role!=="master");
       if(!gotProfile){
         gotProfile = true;
         subscribeAll();
@@ -768,6 +819,34 @@
     });
   }
 
+  // One-time bootstrap for accounts created before multi-base support existed.
+  async function migrateLegacyAccountToOwnBase(myUid, myData){
+    var baseId = uid("base");
+    // 1) self-write is always allowed regardless of role/baseId, so this is
+    //    safe to do first even though the security rules otherwise gate
+    //    everything else on having a baseId already.
+    await setDoc(doc(db, "appusers", myUid), { role:"master", baseId: baseId }, { merge:true });
+    // 2) now that our own profile says role:"master", the rules let us
+    //    create the base document itself.
+    await setDoc(doc(db, "bases", baseId), {
+      name: (myData && myData.displayName) || "Minha base", createdAt: Date.now(), createdBy: myUid
+    });
+    // 3) backfill every pre-existing debt/payment (they have no baseId yet)
+    //    into this new base. Master bypasses the baseId check in the rules,
+    //    so these updates go through even though the documents don't match
+    //    our baseId yet.
+    var debtsSnap = await getDocs(collection(db, "debts"));
+    var jobs = [];
+    debtsSnap.forEach(function(d){
+      if(!d.data().baseId) jobs.push(setDoc(doc(db,"debts",d.id), { baseId: baseId }, { merge:true }));
+    });
+    var paysSnap = await getDocs(collection(db, "payments"));
+    paysSnap.forEach(function(d){
+      if(!d.data().baseId) jobs.push(setDoc(doc(db,"payments",d.id), { baseId: baseId }, { merge:true }));
+    });
+    await Promise.all(jobs);
+  }
+
   document.getElementById("btnLogout").addEventListener("click", function(){
     signOut(auth);
   });
@@ -776,19 +855,25 @@
   // Subscriptions
   // ---------------------------------------------------------------
   function subscribeAll(){
-    unsubDebts = onSnapshot(collection(db, "debts"), function(qs){
+    // Tudo é filtrado pela base da sessão atual: cada base só enxerga os
+    // próprios registros, mesmo que o usuário seja "master".
+    var debtsQ = query(collection(db, "debts"), where("baseId","==", session.baseId));
+    var paysQ = query(collection(db, "payments"), where("baseId","==", session.baseId));
+    var usersQ = query(collection(db, "appusers"), where("baseId","==", session.baseId));
+
+    unsubDebts = onSnapshot(debtsQ, function(qs){
       state.debts = [];
       qs.forEach(function(d){ var v=d.data(); v._id=d.id; state.debts.push(v); });
       renderAll();
     }, function(){ showToast("Não consegui carregar as dívidas agora."); });
 
-    unsubPayments = onSnapshot(collection(db, "payments"), function(qs){
+    unsubPayments = onSnapshot(paysQ, function(qs){
       state.payments = [];
       qs.forEach(function(d){ var v=d.data(); v._id=d.id; state.payments.push(v); });
       renderAll();
     }, function(){ showToast("Não consegui carregar os pagamentos agora."); });
 
-    unsubUsers = onSnapshot(collection(db, "appusers"), function(qs){
+    unsubUsers = onSnapshot(usersQ, function(qs){
       state.appusers = [];
       qs.forEach(function(d){ var v=d.data(); v._id=d.id; state.appusers.push(v); });
       renderUsers();
@@ -1070,7 +1155,7 @@
     try{
       await setDoc(doc(db, "debts", id), {
         name: name, originalAmount: amount, startDate: date, note: note,
-        archived: false, createdAt: Date.now()
+        archived: false, createdAt: Date.now(), baseId: session.baseId
       });
       closeModal("modalDebt");
       showToast("Dívida cadastrada.");
@@ -1112,7 +1197,7 @@
     var id = uid("pay");
     try{
       await setDoc(doc(db, "payments", id), {
-        debtId: debtId, amount: amount, date: date, note: note, createdAt: Date.now()
+        debtId: debtId, amount: amount, date: date, note: note, createdAt: Date.now(), baseId: session.baseId
       });
       closeModal("modalPayment");
       showToast("Pagamento registrado.");
@@ -1164,7 +1249,7 @@
       await signOut(secondaryAuth);
 
       await setDoc(doc(db, "appusers", newUid), {
-        email: email, username: username, displayName: display, role: role, createdAt: Date.now()
+        email: email, username: username, displayName: display, role: role, createdAt: Date.now(), baseId: session.baseId
       });
 
       var box = document.getElementById("generatedPassBox");
@@ -1189,6 +1274,89 @@
       showToast("Acesso removido do painel. Para apagar o login por completo, remova a conta em Authentication no Console do Firebase.");
     }, function(){ showToast("Não deu para remover agora."); });
   }
+
+  // ---------------------------------------------------------------
+  // Bases admin (só "master") — cada base é isolada: dívidas, pagamentos
+  // e usuários de uma base nunca aparecem para outra base.
+  // ---------------------------------------------------------------
+  document.getElementById("btnManageBases").addEventListener("click", async function(){
+    document.getElementById("generatedBasePassBox").classList.add("hidden");
+    document.getElementById("formNewBase").reset();
+    openModal("modalBases");
+    await renderBasesTable();
+  });
+
+  async function renderBasesTable(){
+    var body = document.getElementById("basesBody");
+    body.innerHTML = "<tr><td colspan=\"2\">Carregando…</td></tr>";
+    try{
+      var snap = await getDocs(collection(db, "bases"));
+      body.innerHTML = "";
+      snap.forEach(function(d){
+        var b = d.data();
+        var tr = document.createElement("tr");
+        var tdName = document.createElement("td");
+        tdName.textContent = b.name || d.id;
+        if(d.id === session.baseId) tdName.textContent += " (a sua)";
+        var tdId = document.createElement("td");
+        tdId.style.color = "var(--ink-muted)";
+        tdId.style.fontSize = ".78rem";
+        tdId.textContent = d.id;
+        tr.appendChild(tdName); tr.appendChild(tdId);
+        body.appendChild(tr);
+      });
+      if(snap.empty) body.innerHTML = "<tr><td colspan=\"2\">Nenhuma base ainda.</td></tr>";
+    }catch(e){
+      body.innerHTML = "<tr><td colspan=\"2\">Não consegui carregar as bases agora.</td></tr>";
+    }
+  }
+
+  document.getElementById("formNewBase").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var baseName = document.getElementById("newBaseName").value.trim();
+    var rawUsername = document.getElementById("newBaseAdminUser").value.trim();
+    var display = document.getElementById("newBaseAdminDisplay").value.trim();
+    if(!baseName || !rawUsername || !display) return;
+    var email = resolveLoginEmail(rawUsername);
+    var username = isSyntheticEmail(email) ? usernameFromEmail(email) : rawUsername;
+    if(isSyntheticEmail(email) && !username){
+      showToast("Digite um usuário válido (letras, números, ponto, hífen).");
+      return;
+    }
+
+    var newBaseId = uid("base");
+    var password = randomPassword();
+    var secondaryApp = null;
+    try{
+      await setDoc(doc(db, "bases", newBaseId), {
+        name: baseName, createdAt: Date.now(), createdBy: session.uid
+      });
+
+      secondaryApp = initializeApp(cfg, "secondary-" + Date.now());
+      var secondaryAuth = getAuth(secondaryApp);
+      var cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
+      var newUid = cred.user.uid;
+      await signOut(secondaryAuth);
+
+      await setDoc(doc(db, "appusers", newUid), {
+        email: email, username: username, displayName: display, role: "admin", baseId: newBaseId, createdAt: Date.now()
+      });
+
+      var box = document.getElementById("generatedBasePassBox");
+      box.textContent = 'Base "'+baseName+'" criada. Admin "'+username+'" com senha gerada (copie agora, ela não aparece de novo): '+password;
+      box.classList.remove("hidden");
+      document.getElementById("formNewBase").reset();
+      showToast("Base e admin criados.");
+      await renderBasesTable();
+    }catch(e){
+      var msg = "Não deu para criar a base agora.";
+      if(e && e.code === "auth/email-already-in-use") msg = "Já existe um usuário com esse nome.";
+      if(e && e.code === "auth/weak-password") msg = "Senha gerada foi rejeitada, tente de novo.";
+      showToast(msg);
+    }finally{
+      if(secondaryApp){ try{ await deleteApp(secondaryApp); }catch(e2){} }
+    }
+  });
 
   })();
 </script>
