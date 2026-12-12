@@ -521,7 +521,7 @@
 
     <div class="users-table-wrap table-scroll">
       <table class="ledger" id="basesTable">
-        <thead><tr><th>Base</th><th></th></tr></thead>
+        <thead><tr><th>Base</th><th></th><th></th></tr></thead>
         <tbody id="basesBody"></tbody>
       </table>
     </div>
@@ -825,6 +825,17 @@
         role: (data && data.role) || "viewer",
         baseId: data && data.baseId
       };
+
+      // Se a base dessa pessoa foi excluída (ou o perfil dela foi removido),
+      // ela ainda está autenticada no Firebase, mas não tem mais baseId pra
+      // consultar nada. Em vez de deixar o resto do app quebrar tentando
+      // filtrar por um baseId inexistente, desconecta com uma mensagem clara.
+      if(!session.baseId){
+        showToast("Seu acesso foi removido. Fale com o administrador.");
+        signOut(auth);
+        return;
+      }
+
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("app").classList.remove("hidden");
       document.getElementById("userDisplayName").textContent = session.displayName;
@@ -1365,7 +1376,7 @@
 
   async function renderBasesTable(){
     var body = document.getElementById("basesBody");
-    body.innerHTML = "<tr><td colspan=\"2\">Carregando…</td></tr>";
+    body.innerHTML = "<tr><td colspan=\"3\">Carregando…</td></tr>";
     try{
       var snap = await getDocs(collection(db, "bases"));
       body.innerHTML = "";
@@ -1379,12 +1390,58 @@
         tdId.style.color = "var(--ink-muted)";
         tdId.style.fontSize = ".78rem";
         tdId.textContent = d.id;
-        tr.appendChild(tdName); tr.appendChild(tdId);
+        var tdActions = document.createElement("td");
+        if(d.id !== session.baseId){
+          var del = document.createElement("button");
+          del.className = "btn ghost small";
+          del.type = "button";
+          del.textContent = "excluir base";
+          del.addEventListener("click", function(){ deleteBaseAction(d.id, b.name || d.id); });
+          tdActions.appendChild(del);
+        }
+        tr.appendChild(tdName); tr.appendChild(tdId); tr.appendChild(tdActions);
         body.appendChild(tr);
       });
-      if(snap.empty) body.innerHTML = "<tr><td colspan=\"2\">Nenhuma base ainda.</td></tr>";
+      if(snap.empty) body.innerHTML = "<tr><td colspan=\"3\">Nenhuma base ainda.</td></tr>";
     }catch(e){
-      body.innerHTML = "<tr><td colspan=\"2\">Não consegui carregar as bases agora.</td></tr>";
+      body.innerHTML = "<tr><td colspan=\"3\">Não consegui carregar as bases agora.</td></tr>";
+    }
+  }
+
+  // Exclui uma base inteira: todos os usuários (perfis), dívidas e pagamentos
+  // dela, e por fim o registro da própria base. Irreversível — por isso pede
+  // confirmação dupla, mostrando antes quantos registros serão apagados.
+  async function deleteBaseAction(baseId, baseName){
+    if(baseId === session.baseId){
+      showToast("Você não pode excluir a base em que está logado agora.");
+      return;
+    }
+    var usersSnap, debtsSnap, paysSnap;
+    try{
+      usersSnap = await getDocs(query(collection(db,"appusers"), where("baseId","==",baseId)));
+      debtsSnap = await getDocs(query(collection(db,"debts"), where("baseId","==",baseId)));
+      paysSnap = await getDocs(query(collection(db,"payments"), where("baseId","==",baseId)));
+    }catch(e){
+      showToast("Não consegui verificar essa base agora.");
+      return;
+    }
+
+    var usersCount = usersSnap.size, debtsCount = debtsSnap.size, paysCount = paysSnap.size;
+    var step1 = 'Excluir a base "'+baseName+'"?\n\nIsso vai apagar permanentemente:\n- '+usersCount+' usuário(s) (admin e quem ele(a) cadastrou)\n- '+debtsCount+' dívida(s)\n- '+paysCount+' pagamento(s)\n\nEssa ação NÃO pode ser desfeita.';
+    if(!confirm(step1)) return;
+    if(!confirm('Tem certeza mesmo? Digite OK na próxima caixa só se já revisou e quer apagar "'+baseName+'" de vez.')) return;
+
+    try{
+      var jobs = [];
+      usersSnap.forEach(function(d){ jobs.push(deleteDoc(doc(db,"appusers",d.id))); });
+      debtsSnap.forEach(function(d){ jobs.push(deleteDoc(doc(db,"debts",d.id))); });
+      paysSnap.forEach(function(d){ jobs.push(deleteDoc(doc(db,"payments",d.id))); });
+      await Promise.all(jobs);
+      await deleteDoc(doc(db,"bases",baseId));
+      showToast('Base "'+baseName+'" excluída. Se quiser remover também os logins em Authentication, faça isso no Console do Firebase.');
+      await renderBasesTable();
+    }catch(e){
+      showToast("Não deu para excluir a base agora.");
     }
   }
 
