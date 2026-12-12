@@ -9,61 +9,26 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js';document.head.appendChild(s);"></script>
 <style>
-  /* ---- tokens: light (default) ---- */
+  /* ---- tokens: proporção áurea 60/30/10 ---- */
+  /* 60% Grafite carvão #1C1F22 · 30% Branco Polar #EDF0EE · 10% Verde esmeralda #10B26C */
   :root{
-    --bg: #f3efe6;
-    --surface: #ffffff;
-    --surface-2: #faf7f0;
-    --ink: #22281f;
-    --ink-muted: #5c6456;
-    --border: #ddd4bf;
-    --accent: #3f6b4f;        /* verde-oliva escuro: dívida indo embora */
-    --accent-strong: #2a4b36;
-    --accent-soft: #e4ede4;
-    --gold: #b8863b;          /* destaque de conquista/marco */
-    --gold-soft: #f3e6cb;
-    --danger: #9c4433;
-    --danger-soft: #f3e1da;
+    --bg: #1C1F22;
+    --surface: #24282C;
+    --surface-2: #2A2F34;
+    --ink: #EDF0EE;
+    --ink-muted: #9AA3A0;
+    --border: #363C41;
+    --accent: #10B26C;
+    --accent-strong: #2FCB86;
+    --accent-soft: #163229;
+    --gold: #10B26C;
+    --gold-soft: #163229;
+    --danger: #E2574C;
+    --danger-soft: #35221F;
     --radius: 14px;
-    --shadow: 0 1px 2px rgba(34,40,31,.06), 0 8px 24px rgba(34,40,31,.08);
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
     --font-display: 'Fraunces', serif;
     --font-body: 'Public Sans', sans-serif;
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg: #161a14;
-      --surface: #1f251b;
-      --surface-2: #232a1e;
-      --ink: #eee9dc;
-      --ink-muted: #a9b29c;
-      --border: #333c2b;
-      --accent: #7fb088;
-      --accent-strong: #9fcaa5;
-      --accent-soft: #263226;
-      --gold: #e3b568;
-      --gold-soft: #332a17;
-      --danger: #e2a08f;
-      --danger-soft: #3a241e;
-      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"]{
-    --bg: #161a14;
-    --surface: #1f251b;
-    --surface-2: #232a1e;
-    --ink: #eee9dc;
-    --ink-muted: #a9b29c;
-    --border: #333c2b;
-    --accent: #7fb088;
-    --accent-strong: #9fcaa5;
-    --accent-soft: #263226;
-    --gold: #e3b568;
-    --gold-soft: #332a17;
-    --danger: #e2a08f;
-    --danger-soft: #3a241e;
-    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
     color-scheme: dark;
   }
 
@@ -138,11 +103,11 @@
     border-radius:10px;
     padding:10px 16px;
     font-weight:600;
-    background:var(--accent-strong);
-    color:#fff;
+    background:var(--accent);
+    color:#07140E;
     width:100%;
   }
-  .btn:hover{ filter:brightness(1.06); }
+  .btn:hover{ filter:brightness(1.08); }
   .btn.secondary{
     background:transparent;
     border-color:var(--border);
@@ -155,7 +120,7 @@
     width:auto;
     padding:8px 10px;
   }
-  .btn.danger{ background:var(--danger); }
+  .btn.danger{ background:var(--danger); color:#fff; }
   .btn.small{ padding:7px 12px; font-size:.86rem; width:auto; }
   .btn:disabled{ opacity:.6; cursor:default; }
 
@@ -203,15 +168,15 @@
   .section-title .hint{ font-size:.82rem; color:var(--ink-muted); }
 
   /* summary tiles */
-  .tiles{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
-  @media (max-width:860px){ .tiles{ grid-template-columns:repeat(2,1fr);} }
-  @media (max-width:420px){ .tiles{ grid-template-columns:1fr;} }
+  .tiles{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+  @media (max-width:860px){ .tiles{ grid-template-columns:repeat(2,minmax(0,1fr));} }
+  @media (max-width:420px){ .tiles{ grid-template-columns:minmax(0,1fr);} }
   .tile{
     background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
-    padding:16px 18px; box-shadow:var(--shadow);
+    padding:16px 18px; box-shadow:var(--shadow); min-width:0; overflow:hidden;
   }
   .tile .label{ font-size:.78rem; color:var(--ink-muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
-  .tile .value{ font-family:var(--font-display); font-size:1.7rem; font-weight:600; margin-top:4px; }
+  .tile .value{ font-family:var(--font-display); font-size:clamp(1.15rem,4.5vw,1.7rem); font-weight:600; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tile.remaining .value{ color:var(--danger); }
   .tile.paid .value{ color:var(--accent-strong); }
   .tile .sub{ font-size:.78rem; color:var(--ink-muted); margin-top:2px; }
@@ -277,7 +242,7 @@
 
   .toast{
     position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
-    background:var(--accent-strong); color:#fff; padding:10px 18px; border-radius:999px;
+    background:var(--accent); color:#07140E; padding:10px 18px; border-radius:999px;
     font-size:.88rem; box-shadow:var(--shadow); z-index:40; max-width:90vw; text-align:center;
   }
 
@@ -622,9 +587,30 @@
   function totalPaid(payments){
     return payments.reduce(function(sum,p){ return sum + (Number(p.amount)||0); }, 0);
   }
+  function totalRemaining(debts, payments){
+    // Sum of each debt's own remaining balance (clamped at 0), never a
+    // simple "total original minus total paid" — that would let an
+    // overpayment on one debt incorrectly reduce another debt's balance.
+    return debts.reduce(function(sum, d){
+      var paidForThis = payments
+        .filter(function(p){ return p.debtId === d._id; })
+        .reduce(function(s,p){ return s + (Number(p.amount)||0); }, 0);
+      var remaining = Math.max(0, (Number(d.originalAmount)||0) - paidForThis);
+      return sum + remaining;
+    }, 0);
+  }
   function buildChartSeries(debts, payments){
+    // Tracks each debt's own remaining balance separately, so a payment
+    // larger than one debt's balance never "spills over" and reduces the
+    // apparent balance of a different debt.
     if(debts.length===0) return [];
-    var original = totalOriginal(debts);
+    var remainingByDebt = {};
+    var total = 0;
+    debts.forEach(function(d){
+      var amt = Number(d.originalAmount)||0;
+      remainingByDebt[d._id] = amt;
+      total += amt;
+    });
     var events = payments.slice().sort(function(a,b){
       if(a.date < b.date) return -1;
       if(a.date > b.date) return 1;
@@ -633,15 +619,20 @@
     var earliestDebtDate = debts.reduce(function(min,d){
       return (!min || d.startDate < min) ? d.startDate : min;
     }, null);
-    var series = [{date: earliestDebtDate, remaining: original}];
-    var running = original;
+    var series = [{date: earliestDebtDate, remaining: total}];
     for(var i=0;i<events.length;i++){
-      running -= (Number(events[i].amount)||0);
-      series.push({date: events[i].date, remaining: Math.max(0, running)});
+      var ev = events[i];
+      if(Object.prototype.hasOwnProperty.call(remainingByDebt, ev.debtId)){
+        var before = remainingByDebt[ev.debtId];
+        var applied = Math.min(before, Number(ev.amount)||0);
+        remainingByDebt[ev.debtId] = before - applied;
+        total -= applied;
+      }
+      series.push({date: ev.date, remaining: Math.max(0, total)});
     }
     return series;
   }
-  window.__saldoZeroPure = { totalOriginal: totalOriginal, totalPaid: totalPaid, buildChartSeries: buildChartSeries };
+  window.__saldoZeroPure = { totalOriginal: totalOriginal, totalPaid: totalPaid, totalRemaining: totalRemaining, buildChartSeries: buildChartSeries };
 
   // ---------------------------------------------------------------
   // Firebase init
@@ -803,8 +794,8 @@
   function renderTiles(){
     var original = totalOriginal(state.debts);
     var paid = totalPaid(state.payments);
-    var remaining = Math.max(0, original - paid);
-    var pct = original>0 ? Math.min(100, Math.round((paid/original)*100)) : 0;
+    var remaining = totalRemaining(state.debts, state.payments);
+    var pct = original>0 ? Math.min(100, Math.round(((original-remaining)/original)*100)) : 0;
 
     document.getElementById("tileOriginal").textContent = brl(original);
     document.getElementById("tilePaid").textContent = brl(paid);
@@ -1064,7 +1055,11 @@
   function openPaymentModal(d){
     document.getElementById("formPayment").reset();
     document.getElementById("paymentDebtId").value = d._id;
-    document.getElementById("paymentDebtLabel").textContent = "Dívida: " + d.name;
+    var rem = remainingForDebt(d._id, d.originalAmount).remaining;
+    document.getElementById("paymentDebtLabel").textContent = "Dívida: " + d.name + " — restante: " + brl(rem);
+    var amountInput = document.getElementById("paymentAmount");
+    amountInput.max = rem;
+    amountInput.placeholder = "até " + brl(rem).replace("R$ ", "");
     document.getElementById("paymentDate").value = todayIso();
     openModal("modalPayment");
   }
@@ -1076,6 +1071,12 @@
     var date = document.getElementById("paymentDate").value;
     var note = document.getElementById("paymentNote").value.trim();
     if(!debtId || !(amount>0) || !date) return;
+    var debt = state.debts.find(function(d){ return d._id===debtId; });
+    var rem = debt ? remainingForDebt(debtId, debt.originalAmount).remaining : amount;
+    if(amount > rem + 0.001){
+      showToast("O pagamento (" + brl(amount) + ") não pode ser maior que o restante da dívida (" + brl(rem) + ").");
+      return;
+    }
     var id = uid("pay");
     try{
       await setDoc(doc(db, "payments", id), {
