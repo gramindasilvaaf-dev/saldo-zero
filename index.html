@@ -145,21 +145,29 @@
   .brand{ display:flex; align-items:center; gap:10px; }
   .brand svg{ width:26px; height:26px; color:var(--accent-strong); }
   .brand .wordmark{ font-family:var(--font-display); font-weight:700; font-size:1.15rem; }
-  .topbar-right{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; max-width:100%; }
-  @media (max-width:760px){
-    .topbar-right{ width:100%; }
-  }
+  .topbar-right{ display:flex; align-items:center; gap:10px; }
+  .menu-wrap{ position:relative; }
   .user-chip{
     display:flex; align-items:center; gap:8px;
     background:var(--surface); border:1px solid var(--border);
-    border-radius:999px; padding:5px 12px 5px 6px; font-size:.86rem;
+    border-radius:999px; padding:5px 10px 5px 6px; font-size:.86rem;
   }
+  .user-chip-btn{ cursor:pointer; color:var(--ink); font-family:var(--font-body); }
+  .user-chip-btn .chevron{ width:15px; height:15px; color:var(--ink-muted); transition:transform .15s ease; flex:0 0 auto; }
+  .user-chip-btn[aria-expanded="true"] .chevron{ transform:rotate(180deg); }
   .user-chip .avatar{
     width:22px;height:22px;border-radius:999px;
     background:var(--accent-soft); color:var(--accent-strong);
     display:flex;align-items:center;justify-content:center;
-    font-weight:700; font-size:.72rem;
+    font-weight:700; font-size:.72rem; flex:0 0 auto;
   }
+  .dropdown-menu{
+    position:absolute; top:calc(100% + 8px); right:0; min-width:210px;
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    box-shadow:var(--shadow); padding:6px; z-index:20;
+    display:flex; flex-direction:column; gap:2px;
+  }
+  .dropdown-menu .btn{ justify-content:flex-start; text-align:left; width:100%; white-space:nowrap; }
   .role-pill{
     font-size:.68rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase;
     background:var(--gold-soft); color:var(--gold); border-radius:6px; padding:2px 6px;
@@ -311,14 +319,19 @@
       <span class="wordmark">Saldo Zero</span>
     </div>
     <div class="topbar-right">
-      <button class="btn ghost small" id="btnManageUsers" type="button">Gerenciar usuários</button>
-      <button class="btn ghost small hidden" id="btnManageBases" type="button">Gerenciar bases</button>
-      <div class="user-chip">
-        <span class="avatar" id="userAvatar">?</span>
-        <span id="userDisplayName">—</span>
-        <span class="role-pill" id="userRolePill">viewer</span>
+      <div class="menu-wrap">
+        <button class="user-chip user-chip-btn" id="btnUserMenu" type="button" aria-haspopup="true" aria-expanded="false">
+          <span class="avatar" id="userAvatar">?</span>
+          <span id="userDisplayName">—</span>
+          <span class="role-pill" id="userRolePill">viewer</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7.5l5 5 5-5"/></svg>
+        </button>
+        <div class="dropdown-menu hidden" id="userDropdown">
+          <button class="btn ghost small" id="btnManageUsers" type="button">Gerenciar usuários</button>
+          <button class="btn ghost small hidden" id="btnManageBases" type="button">Gerenciar bases</button>
+          <button class="btn ghost small" id="btnLogout" type="button">Sair</button>
+        </div>
       </div>
-      <button class="btn secondary small" id="btnLogout" type="button">Sair</button>
     </div>
   </header>
 
@@ -763,7 +776,8 @@
     });
   }
 
-  var session = null; // {uid, email, displayName, role}
+  var session = null; // {uid, email, displayName, role, baseId}
+  function isStaff(){ return !!session && (session.role==="admin" || session.role==="master"); }
   var state = { debts: [], payments: [], appusers: [] };
   var chart = null;
   var unsubDebts=null, unsubPayments=null, unsubUsers=null, unsubMe=null;
@@ -884,6 +898,35 @@
   document.getElementById("btnLogout").addEventListener("click", function(){
     signOut(auth);
   });
+
+  // ---------------------------------------------------------------
+  // User menu dropdown (avatar chip + chevron)
+  // ---------------------------------------------------------------
+  (function(){
+    var trigger = document.getElementById("btnUserMenu");
+    var dropdown = document.getElementById("userDropdown");
+    function closeMenu(){
+      dropdown.classList.add("hidden");
+      trigger.setAttribute("aria-expanded","false");
+    }
+    function openMenu(){
+      dropdown.classList.remove("hidden");
+      trigger.setAttribute("aria-expanded","true");
+    }
+    trigger.addEventListener("click", function(ev){
+      ev.stopPropagation();
+      if(dropdown.classList.contains("hidden")) openMenu(); else closeMenu();
+    });
+    dropdown.addEventListener("click", function(ev){
+      if(ev.target.closest("button")) closeMenu();
+    });
+    document.addEventListener("click", function(ev){
+      if(!dropdown.contains(ev.target) && ev.target!==trigger) closeMenu();
+    });
+    document.addEventListener("keydown", function(ev){
+      if(ev.key==="Escape") closeMenu();
+    });
+  })();
 
   // ---------------------------------------------------------------
   // Subscriptions
@@ -1081,7 +1124,7 @@
         btnPay.addEventListener("click", function(){ openPaymentModal(d); });
         actions.appendChild(btnPay);
 
-        if(session.role==="admin"){
+        if(isStaff()){
           var btnDel = document.createElement("button");
           btnDel.className = "btn ghost small";
           btnDel.type = "button";
@@ -1130,7 +1173,7 @@
       var tdAmount = document.createElement("td"); tdAmount.className="amount"; tdAmount.textContent = brl(p.amount);
       var tdNote = document.createElement("td"); tdNote.textContent = p.note || "";
       var tdActions = document.createElement("td");
-      if(session.role==="admin"){
+      if(isStaff()){
         var del = document.createElement("button");
         del.className = "btn ghost small";
         del.type = "button";
@@ -1155,7 +1198,7 @@
       var tdRole = document.createElement("td");
       tdRole.textContent = u.role;
       var tdActions = document.createElement("td");
-      if(session && session.role==="admin"){
+      if(isStaff()){
         var del = document.createElement("button");
         del.className = "btn ghost small";
         del.type = "button";
