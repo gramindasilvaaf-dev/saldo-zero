@@ -179,10 +179,11 @@
 
   .section-title{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:34px 0 14px; }
   .trial-card{
-    display:flex; align-items:center; gap:8px; margin:18px 0 0;
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:18px 0 0;
     background:var(--accent-soft); border:1px solid var(--accent); color:var(--accent-strong);
     border-radius:10px; padding:9px 14px; font-size:.82rem; font-weight:600;
   }
+  .trial-card #btnSubscribeNow{ flex:none; }
   .section-title h2{ font-size:1.15rem; margin:0; }
   .section-title .hint{ font-size:.82rem; color:var(--ink-muted); }
 
@@ -349,7 +350,10 @@
   </header>
 
   <main>
-    <div id="trialCard" class="trial-card hidden"><span id="trialCardText"></span></div>
+    <div id="trialCard" class="trial-card hidden">
+      <span id="trialCardText"></span>
+      <button class="btn small" id="btnSubscribeNow" type="button">Assinar agora</button>
+    </div>
 
     <div class="section-title">
       <h2>Visão geral</h2>
@@ -803,6 +807,18 @@
   document.querySelectorAll("[data-close-modal]").forEach(function(btn){
     btn.addEventListener("click", function(){ closeModal(btn.getAttribute("data-close-modal")); });
   });
+
+  // Botão "Assinar agora" no card de teste: disponível o tempo todo durante
+  // o período de teste (não só perto do vencimento), pra quem já quiser
+  // contratar antes mesmo do aviso automático aparecer.
+  var btnSubscribeNow = document.getElementById("btnSubscribeNow");
+  if(btnSubscribeNow){
+    btnSubscribeNow.addEventListener("click", function(){
+      btnSubscribeNow.disabled = true;
+      notifySubscriptionInterest();
+      setTimeout(function(){ btnSubscribeNow.disabled = false; }, 4000);
+    });
+  }
 
   // ---------------------------------------------------------------
   // Pure calculation helpers (kept separate so they're easy to check)
