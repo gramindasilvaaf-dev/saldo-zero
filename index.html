@@ -695,7 +695,10 @@
     // Primeiro login desta base: inicia a contagem do teste grátis.
     if(!b.trialStartedAt && !b.paidUntil){
       setDoc(doc(db, "bases", session.baseId), { trialStartedAt: serverTimestamp() }, { merge:true })
-        .catch(function(e){ console.error("trialStartedAt setDoc falhou", e); });
+        .catch(function(e){
+          console.error("trialStartedAt setDoc falhou", e);
+          showToast("Não consegui iniciar o período de teste." + (e && e.code ? " (" + e.code + ")" : ""));
+        });
       if(!trialFlags.welcomed){
         trialFlags.welcomed = true;
         showToast("Seu acesso está em período de teste grátis por 30 dias.");
@@ -1442,14 +1445,20 @@
       });
       closeModal("modalDebt");
       showToast("Dívida cadastrada.");
-    }catch(e){ showToast("Não deu para salvar a dívida agora."); }
+    }catch(e){
+      console.error("debts setDoc falhou", e);
+      showToast("Não deu para salvar a dívida agora." + (e && e.code ? " (" + e.code + ")" : ""));
+    }
   });
 
   function deleteDebtAction(d){
     if(!confirm('Excluir a dívida "'+d.name+'"? Os pagamentos lançados nela continuam no histórico, mas ela some da lista.')) return;
     deleteDoc(doc(db, "debts", d._id)).then(function(){
       showToast("Dívida removida.");
-    }, function(){ showToast("Não deu para remover agora."); });
+    }, function(e){
+      console.error("debts deleteDoc falhou", e);
+      showToast("Não deu para remover agora." + (e && e.code ? " (" + e.code + ")" : ""));
+    });
   }
 
   function openPaymentModal(d){
@@ -1484,14 +1493,20 @@
       });
       closeModal("modalPayment");
       showToast("Pagamento registrado.");
-    }catch(e){ showToast("Não deu para salvar o pagamento agora."); }
+    }catch(e){
+      console.error("payments setDoc falhou", e);
+      showToast("Não deu para salvar o pagamento agora." + (e && e.code ? " (" + e.code + ")" : ""));
+    }
   });
 
   function deletePaymentAction(p){
     if(!confirm("Remover este pagamento do histórico?")) return;
     deleteDoc(doc(db, "payments", p._id)).then(function(){
       showToast("Pagamento removido.");
-    }, function(){ showToast("Não deu para remover agora."); });
+    }, function(e){
+      console.error("payments deleteDoc falhou", e);
+      showToast("Não deu para remover agora." + (e && e.code ? " (" + e.code + ")" : ""));
+    });
   }
 
   // ---------------------------------------------------------------
