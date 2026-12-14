@@ -66,6 +66,8 @@
     justify-content:center;
     padding:24px 16px;
   }
+  .login-hero{ width:100%; max-width:380px; margin-bottom:8px; }
+  .login-hero svg{ width:100%; height:auto; max-height:150px; display:block; }
   .login-card{
     width:100%;
     max-width:380px;
@@ -75,6 +77,21 @@
     box-shadow:var(--shadow);
     padding:32px 28px 28px;
   }
+  .oauth-buttons{ display:flex; flex-direction:column; gap:10px; margin-bottom:18px; }
+  .oauth-btn{
+    background:var(--surface-2); color:var(--ink); border:1px solid var(--border);
+  }
+  .oauth-btn:hover{ filter:none; border-color:var(--accent); background:var(--surface); }
+  .oauth-btn.secondary{ background:transparent; }
+  .login-divider{
+    display:flex; align-items:center; gap:10px; margin:4px 0 18px;
+    color:var(--ink-muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.03em;
+  }
+  .login-divider::before, .login-divider::after{ content:""; flex:1; height:1px; background:var(--border); }
+  .login-legal{
+    font-size:.74rem; color:var(--ink-muted); text-align:center; margin:18px 0 0; line-height:1.5;
+  }
+  .login-legal a{ color:var(--ink-muted); text-decoration:underline; }
   .login-brand{
     display:flex;
     align-items:center;
@@ -192,9 +209,11 @@
   @media (max-width:860px){ .tiles{ grid-template-columns:repeat(2,minmax(0,1fr));} }
   @media (max-width:420px){ .tiles{ grid-template-columns:minmax(0,1fr);} }
   .tile{
-    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
-    padding:16px 18px; box-shadow:var(--shadow); min-width:0; overflow:hidden;
+    background:var(--surface); border:1px solid var(--border); border-radius:16px;
+    padding:18px 20px; box-shadow:var(--shadow); min-width:0; overflow:hidden;
+    transition:transform .18s ease, box-shadow .18s ease;
   }
+  .tile:hover{ transform:translateY(-2px); box-shadow:0 2px 4px rgba(0,0,0,.35), 0 12px 28px rgba(0,0,0,.4); }
   .tile .label{ font-size:.78rem; color:var(--ink-muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
   .tile .value{ font-family:var(--font-display); font-size:clamp(1.15rem,4.5vw,1.7rem); font-weight:600; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tile.remaining .value{ color:var(--danger); }
@@ -208,8 +227,8 @@
 
   /* chart card */
   .card{
-    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
-    box-shadow:var(--shadow); padding:18px clamp(14px,3vw,22px);
+    background:var(--surface); border:1px solid var(--border); border-radius:18px;
+    box-shadow:var(--shadow); padding:20px clamp(14px,3vw,24px);
   }
   .chart-wrap{ position:relative; height:280px; }
   .empty-state{
@@ -219,12 +238,24 @@
   .empty-state svg{ width:64px; height:64px; color:var(--accent); opacity:.85; }
 
   /* debts grid */
-  .debts-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; }
+  .debts-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; }
   .debt-card{
-    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
-    box-shadow:var(--shadow); padding:16px 18px; display:flex; flex-direction:column; gap:10px;
+    position:relative; overflow:hidden;
+    background:var(--surface); border:1px solid var(--border); border-radius:18px;
+    box-shadow:var(--shadow); padding:18px 20px 20px; display:flex; flex-direction:column; gap:10px;
+    transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
   }
-  .debt-card h3{ font-size:1.02rem; margin:0; display:flex; justify-content:space-between; gap:8px; }
+  .debt-card::before{
+    content:""; position:absolute; inset:0 0 auto 0; height:3px;
+    background:linear-gradient(90deg, var(--accent-strong), var(--accent));
+  }
+  .debt-card:hover{
+    transform:translateY(-3px);
+    box-shadow:0 2px 4px rgba(0,0,0,.35), 0 14px 32px rgba(0,0,0,.4);
+    border-color:var(--accent);
+  }
+  .debt-card.archived::before{ background:var(--ink-muted); }
+  .debt-card h3{ font-size:1.05rem; margin:0; display:flex; justify-content:space-between; gap:8px; }
   .debt-card .amounts{ display:flex; justify-content:space-between; font-size:.84rem; color:var(--ink-muted); }
   .debt-card .amounts b{ color:var(--ink); font-variant-numeric:tabular-nums; }
   .debt-card .actions{ display:flex; gap:8px; margin-top:4px; flex-wrap:wrap; }
@@ -293,6 +324,28 @@
 
 <!-- ============== LOGIN ============== -->
 <div id="loginScreen">
+  <div class="login-hero" aria-hidden="true">
+    <svg viewBox="0 0 220 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="110" cy="138" rx="86" ry="14" fill="var(--accent-soft)"/>
+      <rect x="40" y="52" width="140" height="92" rx="16" fill="var(--surface-2)" stroke="var(--border)" stroke-width="2"/>
+      <rect x="40" y="52" width="140" height="30" rx="16" fill="var(--accent)"/>
+      <rect x="40" y="66" width="140" height="16" fill="var(--accent)"/>
+      <circle cx="152" cy="67" r="12" fill="var(--surface)" stroke="var(--accent-strong)" stroke-width="2.4"/>
+      <circle cx="152" cy="67" r="4" fill="var(--accent-strong)"/>
+      <g stroke="var(--accent-strong)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <path d="M58 118 L80 96 L98 110 L128 78 L150 96"/>
+        <path d="M134 78 L150 96 L150 72"/>
+      </g>
+      <circle cx="58" cy="118" r="4" fill="var(--accent-strong)" stroke="none"/>
+      <circle cx="98" cy="110" r="4" fill="var(--accent-strong)" stroke="none"/>
+      <circle cx="150" cy="96" r="4" fill="var(--accent-strong)" stroke="none"/>
+      <circle cx="30" cy="40" r="10" fill="var(--gold-soft)" stroke="var(--accent-strong)" stroke-width="2"/>
+      <text x="30" y="45" font-size="11" text-anchor="middle" fill="var(--accent-strong)" font-family="sans-serif" font-weight="700">R$</text>
+      <circle cx="190" cy="34" r="8" fill="var(--gold-soft)" stroke="var(--accent-strong)" stroke-width="2"/>
+      <text x="190" y="38" font-size="9" text-anchor="middle" fill="var(--accent-strong)" font-family="sans-serif" font-weight="700">R$</text>
+    </svg>
+  </div>
+
   <div class="login-card">
     <div class="login-brand">
       <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -306,6 +359,24 @@
 
     <div id="loginError" class="login-error hidden"></div>
 
+    <div class="oauth-buttons">
+      <button type="button" class="btn oauth-btn" id="btnGoogleLogin">
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+          <path fill="#4285F4" d="M19.6 10.23c0-.68-.06-1.33-.17-1.96H10v3.71h5.38a4.6 4.6 0 0 1-2 3.02v2.5h3.23c1.9-1.75 2.99-4.32 2.99-7.27Z"/>
+          <path fill="#34A853" d="M10 20c2.7 0 4.96-.89 6.62-2.42l-3.23-2.5c-.9.6-2.04.96-3.39.96-2.6 0-4.8-1.76-5.59-4.12H1.07v2.59A10 10 0 0 0 10 20Z"/>
+          <path fill="#FBBC05" d="M4.41 11.92A6.01 6.01 0 0 1 4.09 10c0-.67.11-1.32.32-1.92V5.49H1.07A10 10 0 0 0 0 10c0 1.61.39 3.14 1.07 4.51l3.34-2.59Z"/>
+          <path fill="#EA4335" d="M10 3.96c1.47 0 2.79.5 3.83 1.49l2.87-2.87C14.95.98 12.7 0 10 0 6.09 0 2.71 2.24 1.07 5.49l3.34 2.59C5.2 5.72 7.4 3.96 10 3.96Z"/>
+        </svg>
+        Continuar com Google
+      </button>
+      <button type="button" class="btn oauth-btn secondary" id="btnEmailLinkLogin">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        Entrar com link por e-mail
+      </button>
+    </div>
+
+    <div class="login-divider"><span>ou com usuário e senha</span></div>
+
     <form id="loginForm" autocomplete="off">
       <div class="field">
         <label for="loginEmail">Usuário</label>
@@ -318,6 +389,8 @@
       <button type="submit" class="btn" id="loginSubmit">Entrar</button>
     </form>
     <p class="login-hint" id="loginHint">Carregando…</p>
+
+    <p class="login-legal">Ao continuar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
   </div>
   <footer class="app-footer">EGSJ Desenvolvimentos<br><a href="mailto:gramindasilvaaf@gmail.com">Entrar em contato</a></footer>
 </div>
@@ -594,7 +667,8 @@
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import {
     getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut,
-    createUserWithEmailAndPassword
+    createUserWithEmailAndPassword, GoogleAuthProvider, signInWithPopup,
+    sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink
   } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
   import {
     getFirestore, doc, getDoc, setDoc, deleteDoc,
@@ -916,6 +990,7 @@
       onAuthStateChanged(auth, function(user){
         if(user){ enterApp(user); } else { showLogin(); }
       });
+      tryFinishEmailLinkSignIn();
       document.getElementById("loginHint").textContent = "Entre com seu usuário e senha.";
     }catch(e){
       bootError.textContent = "Não consegui iniciar o Firebase: " + (e && e.message ? e.message : e);
@@ -951,9 +1026,74 @@
         btn.disabled = false; btn.textContent = "Entrar";
       }
     });
+
+    document.getElementById("btnGoogleLogin").addEventListener("click", async function(){
+      hideLoginError();
+      var btn = this;
+      btn.disabled = true;
+      try{
+        pendingAutoProvision = true;
+        var provider = new GoogleAuthProvider();
+        await signInWithPopup(auth, provider);
+        // onAuthStateChanged cuida do resto a partir daqui.
+      }catch(e){
+        pendingAutoProvision = false;
+        if(!(e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request"))){
+          showLoginError("Não deu para entrar com Google agora.");
+        }
+      }finally{
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("btnEmailLinkLogin").addEventListener("click", async function(){
+      hideLoginError();
+      var email = prompt("Digite seu e-mail para receber o link de acesso:", "");
+      if(email === null) return;
+      email = email.trim();
+      if(!email){ showLoginError("Digite um e-mail válido."); return; }
+      var btn = this;
+      btn.disabled = true;
+      try{
+        var actionCodeSettings = { url: window.location.href, handleCodeInApp: true };
+        await sendSignInLinkToEmail(auth, email, actionCodeSettings);
+        window.localStorage.setItem("saldoZeroEmailForSignIn", email);
+        showToast("Enviamos um link de acesso para " + email + ". Abra-o nesse mesmo navegador.");
+      }catch(e){
+        showLoginError("Não deu para enviar o link agora. Confira o e-mail digitado.");
+      }finally{
+        btn.disabled = false;
+      }
+    });
+  }
+
+  // Se a página foi aberta a partir do link do e-mail, conclui o login por
+  // link mágico. Precisa do mesmo e-mail que pediu o link (guardado no
+  // localStorage); se não achar (ex.: abriu em outro navegador/aba), pede
+  // de novo por segurança.
+  function tryFinishEmailLinkSignIn(){
+    if(!isSignInWithEmailLink(auth, window.location.href)) return;
+    var storedEmail = window.localStorage.getItem("saldoZeroEmailForSignIn");
+    var email = storedEmail || prompt("Confirme seu e-mail para concluir o acesso:", "");
+    if(!email){ return; }
+    pendingAutoProvision = true;
+    signInWithEmailLink(auth, email, window.location.href).then(function(){
+      window.localStorage.removeItem("saldoZeroEmailForSignIn");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }).catch(function(e){
+      pendingAutoProvision = false;
+      showLoginError("Esse link de acesso não é mais válido. Peça um novo.");
+      window.history.replaceState({}, document.title, window.location.pathname);
+    });
   }
 
   var session = null; // {uid, email, displayName, role, baseId}
+  // true só no instante entre clicar em "Continuar com Google"/"link por
+  // e-mail" e o onAuthStateChanged correspondente disparar — é o que
+  // distingue "gente nova se cadastrando" de "conta removida tentando
+  // entrar de novo", já que os dois casos parecem iguais no Firestore
+  // (nenhum appusers/{uid}).
+  var pendingAutoProvision = false;
   function isStaff(){ return !!session && (session.role==="admin" || session.role==="master"); }
   var state = { debts: [], payments: [], appusers: [] };
   var chart = null;
@@ -981,6 +1121,26 @@
     var gotProfile = false;
     unsubMe = onSnapshot(myDocRef, async function(snap){
       var data = snap.exists() ? snap.data() : null;
+
+      // Sem perfil nenhum: ou é alguém entrando pela 1ª vez via Google/link
+      // mágico (auto-provisiona uma base + conta admin nova, com teste
+      // grátis), ou é uma conta que foi removida (nega acesso).
+      if(!data){
+        if(pendingAutoProvision){
+          pendingAutoProvision = false;
+          try{
+            await autoProvisionAccount(user);
+          }catch(e){
+            console.error("autoProvisionAccount falhou", e);
+            showToast("Não consegui criar sua conta agora.");
+            signOut(auth);
+          }
+          return; // a escrita acima dispara este listener de novo, já com dados
+        }
+        showToast("Seu acesso foi removido. Fale com o administrador.");
+        signOut(auth);
+        return;
+      }
 
       // Contas antigas (de antes de existir o conceito de "base") não têm
       // baseId ainda. Na primeira vez que isso acontece, promovemos essa
@@ -1064,6 +1224,31 @@
       if(!d.data().baseId) jobs.push(setDoc(doc(db,"payments",d.id), { baseId: baseId }, { merge:true }));
     });
     await Promise.all(jobs);
+  }
+
+  // Auto-provisiona uma conta nova (quando alguém entra pela primeira vez
+  // via Google ou link mágico por e-mail e ainda não tem perfil): cria uma
+  // base própria e um perfil "admin" para essa pessoa, no mesmo padrão de
+  // quando o master cria uma base manualmente — inclusive o teste grátis
+  // de 30 dias começa a contar normalmente no primeiro login, via
+  // handleTrialAndSubscription. Duas escritas sequenciais (não um batch),
+  // de propósito: assim cada uma é validada contra o estado já salvo da
+  // outra, sem depender de como as regras enxergam escritas no mesmo lote.
+  async function autoProvisionAccount(user){
+    var newBaseId = uid("base");
+    var displayName = user.displayName || (user.email ? user.email.split("@")[0] : "Minha base");
+    await setDoc(doc(db, "bases", newBaseId), {
+      name: displayName, createdAt: Date.now(), createdBy: user.uid
+    });
+    var email = user.email || "";
+    await setDoc(doc(db, "appusers", user.uid), {
+      email: email,
+      username: email ? email.split("@")[0] : user.uid,
+      displayName: displayName,
+      role: "admin",
+      baseId: newBaseId,
+      createdAt: Date.now()
+    });
   }
 
   // Repairs a master account's own base if an earlier migration got cut off
