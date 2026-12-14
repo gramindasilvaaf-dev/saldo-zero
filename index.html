@@ -81,8 +81,10 @@
   .oauth-btn{
     background:var(--surface-2); color:var(--ink); border:1px solid var(--border);
   }
-  .oauth-btn:hover{ filter:none; border-color:var(--accent); background:var(--surface); }
+  .oauth-btn.oauth-btn:hover{ filter:none; border-color:var(--accent); background:var(--surface); color:var(--ink); }
   .oauth-btn.secondary{ background:transparent; }
+  #btnGoogleLogin{ background:#fff; color:#1f1f1f; border:1px solid #dadce0; }
+  #btnGoogleLogin.oauth-btn:hover{ filter:none; background:#f4f6ff; border-color:#dadce0; color:#1f1f1f; }
   .login-divider{
     display:flex; align-items:center; gap:10px; margin:4px 0 18px;
     color:var(--ink-muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.03em;
